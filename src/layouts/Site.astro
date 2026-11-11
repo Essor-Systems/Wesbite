@@ -1,7 +1,6 @@
 ---
 import * as stylex from '@stylexjs/stylex';
 import { s } from '../styles/site.stylex';
-import Logo from '../components/Logo.astro';
 import '../styles/global.css';
 interface Props { title: string; description: string; landing?: boolean; }
 const { title, description, landing = false } = Astro.props;
@@ -18,7 +17,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-light.png" type="image/png" media="(prefers-color-scheme: light)" />
+    <link rel="icon" href="/favicon-dark.png" type="image/png" media="(prefers-color-scheme: dark)" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:site_name" content="Essor Systems" />
@@ -35,7 +35,6 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         <a href="/#contact">Contact</a>
       </nav>
     </header> : <header {...stylex.attrs(s.container, s.header)}>
-      <Logo />
       <nav aria-label="Navigation principale" {...stylex.attrs(s.nav)}>
         <a href="/about" aria-current={Astro.url.pathname.replace(/\/$/, '') === '/about' ? 'page' : undefined}>About</a>
         <a href="/#contact">Contact</a>
@@ -59,7 +58,6 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     padding: 20px clamp(20px, 4vw, 56px);
     background: transparent;
     color: #fff;
-    font-family: Arial, sans-serif;
   }
 
   .landing-nav {

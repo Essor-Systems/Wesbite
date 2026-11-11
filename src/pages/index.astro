@@ -100,7 +100,6 @@ if (Astro.request.method === 'POST') {
     margin: 0;
     padding: 24px;
     color: #fff;
-    font-family: Arial, sans-serif;
     font-size: clamp(42px, 7vw, 112px);
     font-weight: 400;
     line-height: 1.1;
@@ -125,6 +124,8 @@ if (Astro.request.method === 'POST') {
     }
 
     video.muted = true;
+    video.defaultPlaybackRate = 0.7;
+    video.playbackRate = 0.7;
     video.src = darkMode.matches ? '/videos/truck-dark.mp4' : '/videos/truck-light.mp4';
     video.play().catch(() => {});
   }

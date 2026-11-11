@@ -4,9 +4,7 @@ import { colors } from './tokens.stylex';
 export const s = stylex.create({
   body: { backgroundColor: colors.page, color: colors.text, fontSize: 15, lineHeight: 1.7 },
   container: { width: 'calc(100% - 112px)', maxWidth: 1280, marginInline: 'auto', '@media (max-width: 900px)': { width: 'calc(100% - 64px)' }, '@media (max-width: 600px)': { width: 'calc(100% - 40px)' } },
-  header: { height: 108, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24, '@media (max-width: 600px)': { height: 84, gap: 12 } },
-  logo: { display: 'inline-flex', gap: 10, alignItems: 'center', fontSize: 24, fontWeight: 800, letterSpacing: '-1px', lineHeight: 1.1, '@media (max-width: 600px)': { fontSize: 21 } },
-  logoLight: { fontWeight: 450 },
+  header: { height: 108, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 24, '@media (max-width: 600px)': { height: 84, gap: 12 } },
   nav: { display: 'flex', alignItems: 'center', gap: 32, fontSize: 13, fontWeight: 600, '@media (max-width: 600px)': { gap: 16 } },
   hero: { paddingTop: 80, paddingBottom: 86, display: 'grid', gridTemplateColumns: '1.05fr 1fr', gap: 54, alignItems: 'center', '@media (max-width: 1100px)': { gap: 30, paddingTop: 50 }, '@media (max-width: 800px)': { gridTemplateColumns: 'minmax(0, 1fr)', gap: 50, paddingTop: 45, paddingBottom: 56 } },
   eyebrow: { display: 'inline-flex', alignItems: 'center', gap: 9, fontSize: 12, fontWeight: 650, color: colors.accent, letterSpacing: '.15px' },
