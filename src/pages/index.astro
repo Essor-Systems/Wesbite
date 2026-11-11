@@ -3,42 +3,133 @@ import * as stylex from '@stylexjs/stylex';
 import { s } from '../styles/site.stylex';
 import Site from '../layouts/Site.astro';
 import Icon from '../components/Icon.astro';
-import Coordination from '../components/Coordination.astro';
-const services = [
-  { number: '01', icon: 'grid', title: 'Pilotez votre exploitation', description: 'Plannings, affectations, suivi des missions : rassemblez les informations utiles dans un outil pensé pour vos exploitants.', footer: 'Une vue claire sur votre activité' },
-  { number: '02', icon: 'people', title: 'Reliez vos équipes', description: 'Du bureau à la cabine, faites circuler les consignes, les documents et les imprévus. Chacun dispose de la bonne information.', footer: 'Le terrain et le bureau, en lien' },
-  { number: '03', icon: 'link', title: 'Simplifiez vos processus', description: 'Connectez vos outils existants et automatisez les tâches répétitives, de la saisie des commandes à la préparation de la facturation.', footer: 'Moins de ressaisies au quotidien' },
-] satisfies { number: string; icon: 'grid' | 'people' | 'link'; title: string; description: string; footer: string }[];
-const steps = [
-  { title: 'Comprendre votre quotidien', text: 'Nous partons de vos flux, de vos contraintes et des personnes qui utiliseront l’outil.' },
-  { title: 'Construire avec vos équipes', text: 'Une première version concrète, des retours terrain, puis des améliorations ciblées.' },
-  { title: 'Vous accompagner dans la durée', text: 'Mise en service, maintenance et évolutions : votre outil suit le rythme de votre activité.' },
-];
+import { getSecret } from 'astro:env/server';
+import { emptyContactFields, submitContact, type ContactState } from '../lib/contact';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+let state: ContactState = { kind: 'idle' };
+let fields = emptyContactFields();
+if (Astro.request.method === 'POST') {
+  const result = await submitContact({ request: Astro.request, publicOrigin: Astro.site?.origin, config: { apiKey: getSecret('RESEND_API_KEY'), from: getSecret('CONTACT_FROM_EMAIL') } });
+  state = result.state;
+  fields = result.fields;
+  if (state.kind === 'error') Astro.response.status = state.status;
+}
 ---
-<Site title="Essor Systems — Des logiciels métier pour le transport" description="Des outils sur mesure pour les transporteurs français et européens. Simplifiez votre exploitation, reliez vos équipes et fluidifiez votre coordination interne.">
-  <section {...stylex.attrs(s.hero)} aria-labelledby="hero-title">
-    <div>
-      <p {...stylex.attrs(s.eyebrow)}><span {...stylex.attrs(s.dot)}></span> Le logiciel au rythme du transport</p>
-      <h1 id="hero-title" {...stylex.attrs(s.title)}>Moins de friction.<br /><span {...stylex.attrs(s.accent)}>Plus de mouvement.</span></h1>
-      <p {...stylex.attrs(s.lead)}>Nous créons les outils qui relient vos équipes et simplifient vos opérations. Des logiciels sur mesure pour les transporteurs français et européens.</p>
-      <div {...stylex.attrs(s.actions)}><a href="/contact" {...stylex.attrs(s.button)}>Parlons de vos besoins <Icon name="arrow" size={17} /></a><a href="#expertises" {...stylex.attrs(s.textLink)}>Découvrir notre expertise <Icon name="down" size={14} /></a></div>
-      <p {...stylex.attrs(s.note)}><Icon name="check" size={13} /> Un premier échange, sans engagement.</p>
-    </div>
-    <Coordination />
+<Site landing title="Essor Systems — Des logiciels métier pour le transport" description="Des outils sur mesure pour les transporteurs français et européens. Simplifiez votre exploitation, reliez vos équipes et fluidifiez votre coordination interne.">
+  <section class="landing" aria-labelledby="hero-title">
+    <svg class="video-filters" width="0" height="0" aria-hidden="true" focusable="false">
+      <defs>
+        <filter id="dark-video-highlights" color-interpolation-filters="sRGB">
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0 0.25 0.5 0.6 0.7" />
+            <feFuncG type="table" tableValues="0 0.25 0.5 0.6 0.7" />
+            <feFuncB type="table" tableValues="0 0.25 0.5 0.6 0.7" />
+          </feComponentTransfer>
+        </filter>
+      </defs>
+    </svg>
+    <picture class="landing-background" aria-hidden="true">
+      <source srcset="/videos/truck-dark.jpg" media="(prefers-color-scheme: dark)" />
+      <img src="/videos/truck-light.jpg" alt="" fetchpriority="high" />
+    </picture>
+    <video id="landing-video" class="landing-background" autoplay muted loop playsinline preload="none" aria-hidden="true"></video>
+    <div class="landing-overlay" aria-hidden="true"></div>
+    <h1 id="hero-title">Essor Systems</h1>
   </section>
-  <div {...stylex.attrs(s.strip)} aria-label="Notre spécialisation">
-    <span {...stylex.attrs(s.stripItem)}><Icon name="truck" size={18} /> Transport routier & logistique</span>
-    <span {...stylex.attrs(s.stripItem)}><Icon name="globe" size={18} /> France & Europe</span>
-    <span {...stylex.attrs(s.stripItem)}><Icon name="grid" size={17} /> Outils métier sur mesure</span>
-    <span {...stylex.attrs(s.stripItem)}><Icon name="people" size={18} /> Pensés pour vos équipes</span>
+  <div {...stylex.attrs(s.container)}>
+    <section id="contact" {...stylex.attrs(s.contact)} aria-labelledby="form-title">
+      <div {...stylex.attrs(s.form)}>
+        {state.kind === 'success' ? <div role="status" {...stylex.attrs(s.success)}><Icon name="check" size={32} /><h2 id="form-title" {...stylex.attrs(s.sectionTitle)}>Merci pour votre message.</h2><p {...stylex.attrs(s.proseText)}>Votre demande a bien été transmise. Nous reviendrons vers vous à l’adresse indiquée.</p></div> : <>
+          <h2 id="form-title" {...stylex.attrs(s.formTitle)}>Parlons de votre projet</h2>
+          {state.kind === 'error' && <p role="alert" {...stylex.attrs(s.message)}>{state.message}</p>}
+          <form method="POST" action="/#contact" accept-charset="UTF-8">
+            <input type="hidden" name="submissionId" value={fields.submissionId} />
+            <div {...stylex.attrs(s.hidden)} aria-hidden="true"><label for="website">Laissez ce champ vide</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off" /></div>
+            <div {...stylex.attrs(s.fields)}>
+              <label {...stylex.attrs(s.field)} for="name">Votre nom<input {...stylex.attrs(s.input)} id="name" name="name" autocomplete="name" placeholder="Camille Dupont" required maxlength="100" value={fields.name} /></label>
+              <label {...stylex.attrs(s.field)} for="company">Votre entreprise<input {...stylex.attrs(s.input)} id="company" name="company" autocomplete="organization" placeholder="Nom de votre entreprise" required maxlength="100" value={fields.company} /></label>
+            </div>
+            <label {...stylex.attrs(s.field)} for="email">Votre e-mail professionnel<input {...stylex.attrs(s.input)} id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="camille@entreprise.fr" required maxlength="254" value={fields.email} /></label>
+            <label {...stylex.attrs(s.field)} for="message">Qu’aimeriez-vous simplifier ?<textarea {...stylex.attrs(s.input, s.textarea)} id="message" name="message" rows="5" placeholder="Vos outils actuels, un processus qui vous fait perdre du temps, une idée à concrétiser…" required minlength="10" maxlength="5000">{fields.message}</textarea></label>
+            <button type="submit" {...stylex.attrs(s.button, s.fullButton)}>Envoyer mon message <Icon name="arrow" size={17} /></button>
+            <p {...stylex.attrs(s.privacyNote)}>Vos informations servent uniquement à répondre à votre demande. <a href="/confidentialite" style="text-decoration:underline">En savoir plus sur vos données.</a></p>
+          </form>
+        </>}
+      </div>
+    </section>
   </div>
-  <section id="expertises" {...stylex.attrs(s.section)} aria-labelledby="expertise-title">
-    <div {...stylex.attrs(s.sectionHeading)}><div><p {...stylex.attrs(s.eyebrow)}>Notre expertise, votre quotidien</p><h2 id="expertise-title" {...stylex.attrs(s.sectionTitle)}>Les bons outils.<br />Au bon endroit.</h2></div><p {...stylex.attrs(s.sectionDescription)}>Votre métier est de faire avancer les marchandises.<br />Le nôtre, de faire avancer l’information.</p></div>
-    <div {...stylex.attrs(s.cards)}>{services.map(service => <article {...stylex.attrs(s.card)}><div {...stylex.attrs(s.cardTop)}><Icon name={service.icon} size={25} /><span {...stylex.attrs(s.number)}>{service.number}</span></div><h3 {...stylex.attrs(s.cardTitle)}>{service.title}</h3><p {...stylex.attrs(s.cardDescription)}>{service.description}</p><p {...stylex.attrs(s.cardFooter)}>{service.footer}</p></article>)}</div>
-  </section>
-  <section id="approche" {...stylex.attrs(s.approach)} aria-labelledby="approach-title">
-    <div><p {...stylex.attrs(s.eyebrow, s.pale)}>Une approche de terrain</p><h2 id="approach-title" {...stylex.attrs(s.sectionTitle)}>On commence par<br />vous écouter.</h2><p {...stylex.attrs(s.approachText)}>Chaque exploitation a ses habitudes, ses enjeux et ses imprévus. Nous concevons votre logiciel autour de cette réalité, avec les personnes qui la vivent.</p></div>
-    <ol {...stylex.attrs(s.steps)}>{steps.map((step, i) => <li {...stylex.attrs(s.step)}><span {...stylex.attrs(s.stepNumber)}>0{i + 1}</span><div><h3 {...stylex.attrs(s.stepTitle)}>{step.title}</h3><p {...stylex.attrs(s.stepText)}>{step.text}</p></div></li>)}</ol>
-  </section>
-  <section {...stylex.attrs(s.closing)} aria-labelledby="closing-title"><div><h2 id="closing-title" {...stylex.attrs(s.sectionTitle)}>Et si on fluidifiait votre quotidien ?</h2><p {...stylex.attrs(s.closingText)}>Un processus qui coince, une idée à concrétiser ? Parlons-en.</p></div><a href="/contact" {...stylex.attrs(s.button)}>Faisons connaissance <Icon name="arrow" size={17} /></a></section>
 </Site>
+
+<style>
+  .landing {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    height: 100svh;
+    overflow: hidden;
+    background: #111111;
+  }
+
+  .landing-background,
+  .landing-background img,
+  .landing-overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+  }
+
+  .landing-background { filter: saturate(0.7); }
+
+  .video-filters { position: absolute; }
+
+  @media (prefers-color-scheme: dark) {
+    .landing { background: #000000; }
+    .landing-background { filter: saturate(0.7) url(#dark-video-highlights); }
+  }
+
+  .landing-overlay { background: rgb(0 0 0 / 12%); }
+
+  .landing h1 {
+    position: relative;
+    margin: 0;
+    padding: 24px;
+    color: #fff;
+    font-family: Arial, sans-serif;
+    font-size: clamp(42px, 7vw, 112px);
+    font-weight: 400;
+    line-height: 1.1;
+    letter-spacing: -0.04em;
+    text-align: center;
+  }
+</style>
+
+<script>
+  const video = document.querySelector<HTMLVideoElement>('#landing-video');
+  const darkMode = window.matchMedia('(prefers-color-scheme: dark)');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  function updateVideo() {
+    if (!video) return;
+
+    if (reducedMotion.matches) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      return;
+    }
+
+    video.muted = true;
+    video.src = darkMode.matches ? '/videos/truck-dark.mp4' : '/videos/truck-light.mp4';
+    video.play().catch(() => {});
+  }
+
+  updateVideo();
+  darkMode.addEventListener('change', updateVideo);
+  reducedMotion.addEventListener('change', updateVideo);
+</script>

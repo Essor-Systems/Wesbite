@@ -9,7 +9,7 @@ bun install
 bun run dev
 ```
 
-Open the local URL printed by Astro. The landing page follows your browser's light or dark theme. The contact page is at `/contact`.
+Open the local URL printed by Astro. The landing page follows your browser's light or dark theme. The contact form is at the bottom of the homepage, at `/#contact`.
 
 ## Enable contact emails
 
@@ -39,8 +39,8 @@ bun run build
 HOST=0.0.0.0 PORT=4321 bun run start
 ```
 
-Deploy the complete `dist` directory with the package dependencies and Bun available. Set the email configuration in the host's environment. The contact page needs a server process. Uploading only `dist/client` does not provide form delivery.
+Deploy the complete `dist` directory with the package dependencies and Bun available. Set the email configuration in the host's environment. The homepage needs a server process for the contact form. Uploading only `dist/client` does not provide the homepage or form delivery.
 
-The landing page, privacy page, and 404 page are generated as static HTML. The contact page renders on the server and works without browser JavaScript. StyleX compiles through Astro's Vite pipeline, and the font is hosted with the site.
+The privacy page and 404 page are generated as static HTML. The homepage renders on the server, and its contact form works without browser JavaScript. StyleX compiles through Astro's Vite pipeline, and the font is hosted with the site.
 
 For HTTPS, use a reverse proxy that preserves the original `Host` header. The contact handler accepts the configured public origin, `https://essorsystems.com`, and the server's own origin. If you change the public domain, update `site` and `security.allowedDomains` in `astro.config.ts` before rebuilding.

@@ -17,8 +17,8 @@
   button, a, input, textarea { -webkit-tap-highlight-color: transparent; }
   button { cursor: pointer; }
   svg { display: block; flex-shrink: 0; }
-  ::selection { background: #d6eb9a; color: #183d30; }
-  :focus-visible { outline: 3px solid #729849; outline-offset: 5px; }
+  ::selection { background: #d9d9d9; color: #1a1a1a; }
+  :focus-visible { outline: 3px solid #808080; outline-offset: 5px; }
   [id] { scroll-margin-top: 32px; }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }

@@ -4,7 +4,7 @@ import { emptyContactFields, submitContact } from '../src/lib/contact';
 const config = { apiKey: 'test-api-key', from: 'Essor Systems <website@essorsystems.com>' };
 const valid = { ...emptyContactFields(), name: 'Camille Dupont', company: 'Transports Exemple', email: 'camille@example.com', message: 'Nous souhaitons simplifier notre planning.' };
 function request(fields: Record<string, string> = valid, origin = 'https://essorsystems.com') {
-  return new Request('https://essorsystems.com/contact', {
+  return new Request('https://essorsystems.com/', {
     method: 'POST', headers: { origin, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields),
   });
 }
@@ -26,7 +26,7 @@ describe('contact submissions', () => {
   });
   test('accepts the configured public HTTPS origin behind a proxy', async () => {
     fetchSpy.mockResolvedValue(Response.json({ id: 'accepted-message' }));
-    const proxiedRequest = new Request('http://essorsystems.com/contact', {
+    const proxiedRequest = new Request('http://essorsystems.com/', {
       method: 'POST', headers: { origin: 'https://essorsystems.com', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(valid),
     });
     const result = await submitContact({ request: proxiedRequest, config, publicOrigin: 'https://essorsystems.com' });

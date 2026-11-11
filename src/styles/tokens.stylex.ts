@@ -1,13 +1,13 @@
 import * as stylex from '@stylexjs/stylex';
 
 export const colors = stylex.defineVars({
-  page: { default: '#f8f9f5', '@media (prefers-color-scheme: dark)': '#141c18' },
-  surface: { default: '#ffffff', '@media (prefers-color-scheme: dark)': '#1b2620' },
-  soft: { default: '#eef1e9', '@media (prefers-color-scheme: dark)': '#202d25' },
-  text: { default: '#1c3227', '@media (prefers-color-scheme: dark)': '#edf2e9' },
-  muted: { default: '#657067', '@media (prefers-color-scheme: dark)': '#a5b3a8' },
-  line: { default: '#dde3d8', '@media (prefers-color-scheme: dark)': '#344338' },
-  green: { default: '#315e43', '@media (prefers-color-scheme: dark)': '#b4d49b' },
-  button: { default: '#214c35', '@media (prefers-color-scheme: dark)': '#c4e1a7' },
-  buttonText: { default: '#ffffff', '@media (prefers-color-scheme: dark)': '#192e20' },
+  page: { default: '#fafafa', '@media (prefers-color-scheme: dark)': '#000000' },
+  surface: { default: '#ffffff', '@media (prefers-color-scheme: dark)': '#1b1b1b' },
+  soft: { default: '#f0f0f0', '@media (prefers-color-scheme: dark)': '#242424' },
+  text: { default: '#202020', '@media (prefers-color-scheme: dark)': '#f2f2f2' },
+  muted: { default: '#666666', '@media (prefers-color-scheme: dark)': '#aaaaaa' },
+  line: { default: '#a3a3a3', '@media (prefers-color-scheme: dark)': '#202020' },
+  accent: { default: '#333333', '@media (prefers-color-scheme: dark)': '#d0d0d0' },
+  button: { default: '#1a1a1a', '@media (prefers-color-scheme: dark)': '#e5e5e5' },
+  buttonText: { default: '#ffffff', '@media (prefers-color-scheme: dark)': '#1a1a1a' },
 });

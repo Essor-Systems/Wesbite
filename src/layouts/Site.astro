@@ -2,10 +2,9 @@
 import * as stylex from '@stylexjs/stylex';
 import { s } from '../styles/site.stylex';
 import Logo from '../components/Logo.astro';
-import Icon from '../components/Icon.astro';
 import '../styles/global.css';
-interface Props { title: string; description: string; }
-const { title, description } = Astro.props;
+interface Props { title: string; description: string; landing?: boolean; }
+const { title, description, landing = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
 <!doctype html>
@@ -14,8 +13,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f8f9f5" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#141c18" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -30,19 +29,54 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
   </head>
   <body {...stylex.attrs(s.body)}>
     <a href="#contenu" {...stylex.attrs(s.skip)}>Aller au contenu</a>
-    <header {...stylex.attrs(s.container, s.header)}>
+    {landing ? <header class="landing-header">
+      <nav aria-label="Navigation principale" class="landing-nav">
+        <a href="/about">About</a>
+        <a href="/#contact">Contact</a>
+      </nav>
+    </header> : <header {...stylex.attrs(s.container, s.header)}>
       <Logo />
       <nav aria-label="Navigation principale" {...stylex.attrs(s.nav)}>
-        <a href="/#expertises" {...stylex.attrs(s.navLink)}>Nos expertises</a>
-        <a href="/#approche" {...stylex.attrs(s.navLink)}>Notre approche</a>
-        <a href="/contact" {...stylex.attrs(s.navCta)} aria-current={Astro.url.pathname === '/contact' ? 'page' : undefined}><span {...stylex.attrs(s.desktopLabel)}>Parlons de votre projet</span><span {...stylex.attrs(s.mobileLabel)}>Votre projet</span> <Icon name="arrow" size={15} /></a>
+        <a href="/about" aria-current={Astro.url.pathname.replace(/\/$/, '') === '/about' ? 'page' : undefined}>About</a>
+        <a href="/#contact">Contact</a>
       </nav>
-    </header>
-    <main id="contenu" {...stylex.attrs(s.container)}><slot /></main>
+    </header>}
+    <main id="contenu" {...stylex.attrs(!landing && s.container)}><slot /></main>
     <footer {...stylex.attrs(s.container, s.footer)}>
       <span>© {new Date().getFullYear()} Essor Systems</span>
-      <span>Du terrain au logiciel. Ensemble.</span>
       <div {...stylex.attrs(s.footerLinks)}><a href="/confidentialite">Confidentialité</a><a href="mailto:contact@essorsystems.com">contact@essorsystems.com</a></div>
     </footer>
   </body>
 </html>
+
+<style>
+  .landing-header {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 5;
+    display: flex;
+    justify-content: flex-end;
+    padding: 20px clamp(20px, 4vw, 56px);
+    background: transparent;
+    color: #fff;
+    font-family: Arial, sans-serif;
+  }
+
+  .landing-nav {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    font-size: 30px;
+    font-weight: 600;
+  }
+
+  .landing-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    text-underline-offset: 5px;
+  }
+
+  .landing-nav a:hover,
+  .landing-nav a:focus-visible { text-decoration: underline; }
+</style>

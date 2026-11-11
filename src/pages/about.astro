@@ -1,0 +1,12 @@
+---
+import * as stylex from '@stylexjs/stylex';
+import { s } from '../styles/site.stylex';
+import Site from '../layouts/Site.astro';
+---
+<Site title="À propos — Essor Systems" description="Essor Systems conçoit des logiciels sur mesure pour les transporteurs français et européens.">
+  <article {...stylex.attrs(s.prose)}>
+    <p {...stylex.attrs(s.eyebrow)}>À propos</p>
+    <h1 {...stylex.attrs(s.sectionTitle)}>Essor Systems</h1>
+    <p {...stylex.attrs(s.proseText)}>Essor Systems conçoit des logiciels sur mesure pour les transporteurs français et européens.</p>
+  </article>
+</Site>
