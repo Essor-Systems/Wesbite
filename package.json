@@ -1,0 +1,26 @@
+{
+  "name": "essorsystemsdotcom",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@fontsource-variable/manrope": "^5.3.0",
+    "@stylexjs/unplugin": "^0.19.1",
+    "@types/bun": "^1.4.4",
+    "typescript": "~5.9.3"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.1.12",
+    "@stylexjs/stylex": "^0.19.1",
+    "astro": "^7.4.10",
+    "effect": "^4.1.4"
+  },
+  "scripts": {
+    "dev": "astro dev --host 0.0.0.0",
+    "check": "astro check",
+    "build": "astro build",
+    "preview": "astro preview --host 0.0.0.0",
+    "start": "bun ./dist/server/entry.mjs",
+    "test": "bun test"
+  }
+}

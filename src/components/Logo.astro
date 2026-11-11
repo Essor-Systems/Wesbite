@@ -1,0 +1,8 @@
+---
+import * as stylex from '@stylexjs/stylex';
+import { s } from '../styles/site.stylex';
+---
+<a href="/" {...stylex.attrs(s.logo)} aria-label="Essor Systems — accueil">
+  <svg width="28" height="30" viewBox="0 0 28 30" fill="none" aria-hidden="true"><path d="M2 27V17h6v10H2Zm9 0V10h6v17h-6Zm9 0V3h6v24h-6Z" fill="currentColor" /></svg>
+  <span>essor<span {...stylex.attrs(s.logoLight)}>systems</span></span>
+</a>

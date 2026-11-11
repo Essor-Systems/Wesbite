@@ -1,0 +1,48 @@
+---
+import * as stylex from '@stylexjs/stylex';
+import { s } from '../styles/site.stylex';
+import Logo from '../components/Logo.astro';
+import Icon from '../components/Icon.astro';
+import '../styles/global.css';
+interface Props { title: string; description: string; }
+const { title, description } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f8f9f5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141c18" media="(prefers-color-scheme: dark)" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:site_name" content="Essor Systems" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {import.meta.env.DEV && <link rel="stylesheet" href="/virtual:stylex.css" />}
+  </head>
+  <body {...stylex.attrs(s.body)}>
+    <a href="#contenu" {...stylex.attrs(s.skip)}>Aller au contenu</a>
+    <header {...stylex.attrs(s.container, s.header)}>
+      <Logo />
+      <nav aria-label="Navigation principale" {...stylex.attrs(s.nav)}>
+        <a href="/#expertises" {...stylex.attrs(s.navLink)}>Nos expertises</a>
+        <a href="/#approche" {...stylex.attrs(s.navLink)}>Notre approche</a>
+        <a href="/contact" {...stylex.attrs(s.navCta)} aria-current={Astro.url.pathname === '/contact' ? 'page' : undefined}><span {...stylex.attrs(s.desktopLabel)}>Parlons de votre projet</span><span {...stylex.attrs(s.mobileLabel)}>Votre projet</span> <Icon name="arrow" size={15} /></a>
+      </nav>
+    </header>
+    <main id="contenu" {...stylex.attrs(s.container)}><slot /></main>
+    <footer {...stylex.attrs(s.container, s.footer)}>
+      <span>© {new Date().getFullYear()} Essor Systems</span>
+      <span>Du terrain au logiciel. Ensemble.</span>
+      <div {...stylex.attrs(s.footerLinks)}><a href="/confidentialite">Confidentialité</a><a href="mailto:contact@essorsystems.com">contact@essorsystems.com</a></div>
+    </footer>
+  </body>
+</html>

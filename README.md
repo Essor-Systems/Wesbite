@@ -1,5 +1,46 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+# Essor Systems
 
-# essorsystemsdotcom
+French agency website for transport and logistics companies, built with Bun, TypeScript, Astro, Vite, StyleX, and Effect.
 
-Created in [T3 Code](https://t3.codes).
+## Run locally
+
+```sh
+bun install
+bun run dev
+```
+
+Open the local URL printed by Astro. The landing page follows your browser's light or dark theme. The contact page is at `/contact`.
+
+## Enable contact emails
+
+1. Verify your sender domain in [Resend](https://resend.com/domains).
+2. Copy `.env.example` to `.env`.
+3. Set `RESEND_API_KEY` to your Resend API key.
+4. Set `CONTACT_FROM_EMAIL` to an address on your verified domain, such as `Essor Systems <website@essorsystems.com>`.
+5. Restart the server and submit the contact form.
+6. Check the Resend delivery status and the inbox at `contact@essorsystems.com`.
+
+The recipient is fixed on the server. The visitor's address becomes the reply-to address. Both configuration values stay on the server. If configuration is missing or delivery cannot be confirmed, the form displays an error and preserves the visitor's entries.
+
+## Check the implementation
+
+```sh
+bun test
+bun run check
+bun run build
+```
+
+The contact tests simulate the external email provider. They verify validation, origin checks, body limits, the honeypot, retries, and delivery failures. They do not send live email.
+
+## Run the production build
+
+```sh
+bun run build
+HOST=0.0.0.0 PORT=4321 bun run start
+```
+
+Deploy the complete `dist` directory with the package dependencies and Bun available. Set the email configuration in the host's environment. The contact page needs a server process. Uploading only `dist/client` does not provide form delivery.
+
+The landing page, privacy page, and 404 page are generated as static HTML. The contact page renders on the server and works without browser JavaScript. StyleX compiles through Astro's Vite pipeline, and the font is hosted with the site.
+
+For HTTPS, use a reverse proxy that preserves the original `Host` header. The contact handler accepts the configured public origin, `https://essorsystems.com`, and the server's own origin. If you change the public domain, update `site` and `security.allowedDomains` in `astro.config.ts` before rebuilding.

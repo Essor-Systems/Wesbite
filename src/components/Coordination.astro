@@ -1,0 +1,22 @@
+---
+import * as stylex from '@stylexjs/stylex';
+import { s } from '../styles/site.stylex';
+import Icon from './Icon.astro';
+---
+<figure {...stylex.attrs(s.boardWrap)} style="margin:0" aria-label="Exemple de coordination entre exploitation, conducteurs et administration">
+  <div {...stylex.attrs(s.board)}>
+    <div {...stylex.attrs(s.boardTop)}><span {...stylex.attrs(s.centerLabel)}><Icon name="grid" size={16} /> Votre exploitation, connectée.</span><span {...stylex.attrs(s.status)}><span {...stylex.attrs(s.dot)}></span> Tout est lié</span></div>
+    <div {...stylex.attrs(s.boardIntro)}><div><p {...stylex.attrs(s.smallLabel)}>Une information. Toute l’équipe.</p><p {...stylex.attrs(s.boardTitle)}>Le bon cap, ensemble.</p></div><span {...stylex.attrs(s.tag)}><Icon name="check" size={12} /> Synchronisé</span></div>
+    <div {...stylex.attrs(s.route)}><span {...stylex.attrs(s.routeCity)}><Icon name="pin" size={14} /> Lyon</span><span {...stylex.attrs(s.routeLine)}>── <Icon name="truck" size={21} /> ──</span><span {...stylex.attrs(s.routeCity, s.routeEnd)}>Rotterdam <Icon name="pin" size={14} /></span></div>
+    <div {...stylex.attrs(s.flowLine)}></div>
+    <div {...stylex.attrs(s.flowCenter)}><span {...stylex.attrs(s.centerLabel)}><span {...stylex.attrs(s.limeIcon)}><Icon name="link" size={15} /></span> Votre outil métier</span><Icon name="check" size={17} /></div>
+    <div {...stylex.attrs(s.flowLine)}></div>
+    <div {...stylex.attrs(s.flowNodes)}>
+      <div {...stylex.attrs(s.flowNode)}><Icon name="grid" size={19} />Exploitation</div>
+      <div {...stylex.attrs(s.flowNode)}><Icon name="truck" size={21} />Conducteurs</div>
+      <div {...stylex.attrs(s.flowNode)}><Icon name="document" size={19} />Administration</div>
+    </div>
+    <p {...stylex.attrs(s.boardBottom)}><Icon name="check" size={12} /> Moins de ressaisies. Une information partagée.</p>
+  </div>
+  <figcaption {...stylex.attrs(s.caption)}>Vos équipes avancent. L’information aussi. <span aria-hidden="true">↗</span></figcaption>
+</figure>
