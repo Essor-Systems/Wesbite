@@ -2,6 +2,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { s } from '../styles/site.stylex';
 import Site from '../layouts/Site.astro';
-import Icon from '../components/Icon.astro';
+import { ArrowRight } from '@lucide/astro';
 ---
-<Site title="Page introuvable — Essor Systems" description="Cette page n’existe pas. Retrouvez les outils métier pour le transport d’Essor Systems."><div {...stylex.attrs(s.prose)}><p {...stylex.attrs(s.eyebrow)}>Erreur 404</p><h1 {...stylex.attrs(s.title)}>Faisons demi-tour.</h1><p {...stylex.attrs(s.lead)}>Cette page n’existe pas ou a changé d’adresse.</p><div {...stylex.attrs(s.actions)}><a href="/" {...stylex.attrs(s.button)}>Retour à l’accueil <Icon name="arrow" size={16} /></a></div></div></Site>
+<Site title="Page introuvable — Essor Systems" description="Cette page n’existe pas. Retrouvez les outils métier pour le transport d’Essor Systems."><div {...stylex.attrs(s.prose)}><p {...stylex.attrs(s.eyebrow)}>Erreur 404</p><h1 {...stylex.attrs(s.title)}>Faisons demi-tour.</h1><p {...stylex.attrs(s.lead)}>Cette page n’existe pas ou a changé d’adresse.</p><div {...stylex.attrs(s.actions)}><a href="/" {...stylex.attrs(s.button)}>Retour à l’accueil <ArrowRight size={16} stroke-width={1.5} aria-hidden="true" /></a></div></div></Site>

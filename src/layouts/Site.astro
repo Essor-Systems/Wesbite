@@ -31,12 +31,12 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <a href="#contenu" {...stylex.attrs(s.skip)}>Aller au contenu</a>
     {landing ? <header class="landing-header">
       <nav aria-label="Navigation principale" class="landing-nav">
-        <a href="/about">About</a>
+        <a href="/#about">About</a>
         <a href="/#contact">Contact</a>
       </nav>
     </header> : <header {...stylex.attrs(s.container, s.header)}>
       <nav aria-label="Navigation principale" {...stylex.attrs(s.nav)}>
-        <a href="/about" aria-current={Astro.url.pathname.replace(/\/$/, '') === '/about' ? 'page' : undefined}>About</a>
+        <a href="/#about">About</a>
         <a href="/#contact">Contact</a>
       </nav>
     </header>}

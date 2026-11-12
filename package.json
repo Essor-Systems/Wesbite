@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@astrojs/node": "^11.1.12",
+    "@lucide/astro": "^1.72.0",
     "@stylexjs/stylex": "^0.19.1",
     "astro": "^7.4.10",
     "effect": "^4.1.4"

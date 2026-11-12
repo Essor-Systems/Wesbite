@@ -41,6 +41,6 @@ HOST=0.0.0.0 PORT=4321 bun run start
 
 Deploy the complete `dist` directory with the package dependencies and Bun available. Set the email configuration in the host's environment. The homepage needs a server process for the contact form. Uploading only `dist/client` does not provide the homepage or form delivery.
 
-The About page, privacy page, and 404 page are generated as static HTML. The homepage renders on the server, and its contact form works without browser JavaScript. StyleX compiles through Astro's Vite pipeline. The site uses Arial with a system sans-serif fallback.
+The privacy page and 404 page are generated as static HTML. The homepage renders on the server, with an About section below the video at `/#about`. Its contact form works without browser JavaScript. StyleX compiles through Astro's Vite pipeline. The site uses Arial with a system sans-serif fallback.
 
 For HTTPS, use a reverse proxy that preserves the original `Host` header. The contact handler accepts the configured public origin, `https://essorsystems.com`, and the server's own origin. If you change the public domain, update `site` and `security.allowedDomains` in `astro.config.ts` before rebuilding.

@@ -2,7 +2,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { s } from '../styles/site.stylex';
 import Site from '../layouts/Site.astro';
-import Icon from '../components/Icon.astro';
+import { ArrowRight, Check } from '@lucide/astro';
 import { getSecret } from 'astro:env/server';
 import { emptyContactFields, submitContact, type ContactState } from '../lib/contact';
 
@@ -39,9 +39,13 @@ if (Astro.request.method === 'POST') {
     <h1 id="hero-title">Essor Systems</h1>
   </section>
   <div {...stylex.attrs(s.container)}>
+    <section id="about" class="about" aria-labelledby="about-title">
+      <h2 id="about-title" {...stylex.attrs(s.sectionTitle)}>About</h2>
+      <p {...stylex.attrs(s.proseText)}>Essor Systems conçoit des logiciels sur mesure pour les transporteurs français et européens.</p>
+    </section>
     <section id="contact" {...stylex.attrs(s.contact)} aria-labelledby="form-title">
       <div {...stylex.attrs(s.form)}>
-        {state.kind === 'success' ? <div role="status" {...stylex.attrs(s.success)}><Icon name="check" size={32} /><h2 id="form-title" {...stylex.attrs(s.sectionTitle)}>Merci pour votre message.</h2><p {...stylex.attrs(s.proseText)}>Votre demande a bien été transmise. Nous reviendrons vers vous à l’adresse indiquée.</p></div> : <>
+        {state.kind === 'success' ? <div role="status" {...stylex.attrs(s.success)}><Check size={32} stroke-width={1.5} aria-hidden="true" /><h2 id="form-title" {...stylex.attrs(s.sectionTitle)}>Merci pour votre message.</h2><p {...stylex.attrs(s.proseText)}>Votre demande a bien été transmise. Nous reviendrons vers vous à l’adresse indiquée.</p></div> : <>
           <h2 id="form-title" {...stylex.attrs(s.formTitle)}>Parlons de votre projet</h2>
           {state.kind === 'error' && <p role="alert" {...stylex.attrs(s.message)}>{state.message}</p>}
           <form method="POST" action="/#contact" accept-charset="UTF-8">
@@ -53,7 +57,7 @@ if (Astro.request.method === 'POST') {
             </div>
             <label {...stylex.attrs(s.field)} for="email">Votre e-mail professionnel<input {...stylex.attrs(s.input)} id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="camille@entreprise.fr" required maxlength="254" value={fields.email} /></label>
             <label {...stylex.attrs(s.field)} for="message">Qu’aimeriez-vous simplifier ?<textarea {...stylex.attrs(s.input, s.textarea)} id="message" name="message" rows="5" placeholder="Vos outils actuels, un processus qui vous fait perdre du temps, une idée à concrétiser…" required minlength="10" maxlength="5000">{fields.message}</textarea></label>
-            <button type="submit" {...stylex.attrs(s.button, s.fullButton)}>Envoyer mon message <Icon name="arrow" size={17} /></button>
+            <button type="submit" {...stylex.attrs(s.button, s.fullButton)}>Envoyer mon message <ArrowRight size={17} stroke-width={1.5} aria-hidden="true" /></button>
             <p {...stylex.attrs(s.privacyNote)}>Vos informations servent uniquement à répondre à votre demande. <a href="/confidentialite" style="text-decoration:underline">En savoir plus sur vos données.</a></p>
           </form>
         </>}
@@ -63,6 +67,16 @@ if (Astro.request.method === 'POST') {
 </Site>
 
 <style>
+  .about {
+    max-width: 680px;
+    margin-inline: auto;
+    padding-top: 65px;
+  }
+
+  @media (max-width: 750px) {
+    .about { padding-top: 35px; }
+  }
+
   .landing {
     position: relative;
     isolation: isolate;
