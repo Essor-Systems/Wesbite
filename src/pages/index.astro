@@ -1,8 +1,10 @@
 ---
 import * as stylex from '@stylexjs/stylex';
+import { base } from '../styles/base.stylex';
+import { landing } from '../styles/landing.stylex';
 import { s } from '../styles/site.stylex';
 import Site from '../layouts/Site.astro';
-import { ArrowRight, Check } from '@lucide/astro';
+import ContactForm from '../components/ContactForm.astro';
 import { getSecret } from 'astro:env/server';
 import { emptyContactFields, submitContact, type ContactState } from '../lib/contact';
 
@@ -11,15 +13,30 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 let state: ContactState = { kind: 'idle' };
 let fields = emptyContactFields();
 if (Astro.request.method === 'POST') {
-  const result = await submitContact({ request: Astro.request, publicOrigin: Astro.site?.origin, config: { apiKey: getSecret('RESEND_API_KEY'), from: getSecret('CONTACT_FROM_EMAIL') } });
+  const result = await submitContact({
+    request: Astro.request,
+    publicOrigin: Astro.site?.origin,
+    config: { apiKey: getSecret('RESEND_API_KEY'), from: getSecret('CONTACT_FROM_EMAIL') },
+  });
   state = result.state;
   fields = result.fields;
   if (state.kind === 'error') Astro.response.status = state.status;
 }
 ---
-<Site landing title="Essor Systems — Des logiciels métier pour le transport" description="Des outils sur mesure pour les transporteurs français et européens. Simplifiez votre exploitation, reliez vos équipes et fluidifiez votre coordination interne.">
-  <section class="landing" aria-labelledby="hero-title">
-    <svg class="video-filters" width="0" height="0" aria-hidden="true" focusable="false">
+
+<Site
+  landing
+  title="Essor Systems — Des logiciels métier pour le transport"
+  description="Des outils sur mesure pour les transporteurs français et européens. Simplifiez votre exploitation, reliez vos équipes et fluidifiez votre coordination interne."
+>
+  <section {...stylex.attrs(base.element, landing.hero)} aria-labelledby="hero-title">
+    <svg
+      {...stylex.attrs(base.element, base.icon, landing.videoFilters)}
+      width="0"
+      height="0"
+      aria-hidden="true"
+      focusable="false"
+    >
       <defs>
         <filter id="dark-video-highlights" color-interpolation-filters="sRGB">
           <feComponentTransfer>
@@ -30,97 +47,46 @@ if (Astro.request.method === 'POST') {
         </filter>
       </defs>
     </svg>
-    <picture class="landing-background" aria-hidden="true">
+    <picture {...stylex.attrs(base.element, landing.layer, landing.background)} aria-hidden="true">
       <source srcset="/videos/truck-dark.jpg" media="(prefers-color-scheme: dark)" />
-      <img src="/videos/truck-light.jpg" alt="" fetchpriority="high" />
+      <img
+        {...stylex.attrs(base.element, landing.layer)}
+        src="/videos/truck-light.jpg"
+        alt=""
+        fetchpriority="high"
+      />
     </picture>
-    <video id="landing-video" class="landing-background" autoplay muted loop playsinline preload="none" aria-hidden="true"></video>
-    <div class="landing-overlay" aria-hidden="true"></div>
-    <h1 id="hero-title">Essor Systems</h1>
+    <video
+      id="landing-video"
+      {...stylex.attrs(base.element, base.anchor, landing.layer, landing.background)}
+      autoplay
+      muted
+      loop
+      playsinline
+      preload="none"
+      aria-hidden="true"
+    ></video>
+    <div {...stylex.attrs(base.element, landing.layer, landing.overlay)} aria-hidden="true"></div>
+    <h1 id="hero-title" {...stylex.attrs(base.element, base.text, base.anchor, landing.title)}>
+      Essor Systems
+    </h1>
   </section>
-  <div {...stylex.attrs(s.container)}>
-    <section id="about" class="about" aria-labelledby="about-title">
-      <h2 id="about-title" {...stylex.attrs(s.sectionTitle)}>About</h2>
-      <p {...stylex.attrs(s.proseText)}>Essor Systems conçoit des logiciels sur mesure pour les transporteurs français et européens.</p>
+  <div {...stylex.attrs(base.element, s.container)}>
+    <section
+      id="about"
+      {...stylex.attrs(base.element, base.anchor, landing.about)}
+      aria-labelledby="about-title"
+    >
+      <h2 id="about-title" {...stylex.attrs(base.element, base.text, base.anchor, s.sectionTitle)}>
+        About
+      </h2>
+      <p {...stylex.attrs(base.element, base.text, s.proseText)}>
+        Essor Systems conçoit des logiciels sur mesure pour les transporteurs français et européens.
+      </p>
     </section>
-    <section id="contact" {...stylex.attrs(s.contact)} aria-labelledby="form-title">
-      <div {...stylex.attrs(s.form)}>
-        {state.kind === 'success' ? <div role="status" {...stylex.attrs(s.success)}><Check size={32} stroke-width={1.5} aria-hidden="true" /><h2 id="form-title" {...stylex.attrs(s.sectionTitle)}>Merci pour votre message.</h2><p {...stylex.attrs(s.proseText)}>Votre demande a bien été transmise. Nous reviendrons vers vous à l’adresse indiquée.</p></div> : <>
-          <h2 id="form-title" {...stylex.attrs(s.formTitle)}>Parlons de votre projet</h2>
-          {state.kind === 'error' && <p role="alert" {...stylex.attrs(s.message)}>{state.message}</p>}
-          <form method="POST" action="/#contact" accept-charset="UTF-8">
-            <input type="hidden" name="submissionId" value={fields.submissionId} />
-            <div {...stylex.attrs(s.hidden)} aria-hidden="true"><label for="website">Laissez ce champ vide</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off" /></div>
-            <div {...stylex.attrs(s.fields)}>
-              <label {...stylex.attrs(s.field)} for="name">Votre nom<input {...stylex.attrs(s.input)} id="name" name="name" autocomplete="name" placeholder="Camille Dupont" required maxlength="100" value={fields.name} /></label>
-              <label {...stylex.attrs(s.field)} for="company">Votre entreprise<input {...stylex.attrs(s.input)} id="company" name="company" autocomplete="organization" placeholder="Nom de votre entreprise" required maxlength="100" value={fields.company} /></label>
-            </div>
-            <label {...stylex.attrs(s.field)} for="email">Votre e-mail professionnel<input {...stylex.attrs(s.input)} id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="camille@entreprise.fr" required maxlength="254" value={fields.email} /></label>
-            <label {...stylex.attrs(s.field)} for="message">Qu’aimeriez-vous simplifier ?<textarea {...stylex.attrs(s.input, s.textarea)} id="message" name="message" rows="5" placeholder="Vos outils actuels, un processus qui vous fait perdre du temps, une idée à concrétiser…" required minlength="10" maxlength="5000">{fields.message}</textarea></label>
-            <button type="submit" {...stylex.attrs(s.button, s.fullButton)}>Envoyer mon message <ArrowRight size={17} stroke-width={1.5} aria-hidden="true" /></button>
-            <p {...stylex.attrs(s.privacyNote)}>Vos informations servent uniquement à répondre à votre demande. <a href="/confidentialite" style="text-decoration:underline">En savoir plus sur vos données.</a></p>
-          </form>
-        </>}
-      </div>
-    </section>
+    <ContactForm state={state} fields={fields} />
   </div>
 </Site>
-
-<style>
-  .about {
-    max-width: 680px;
-    margin-inline: auto;
-    padding-top: 65px;
-  }
-
-  @media (max-width: 750px) {
-    .about { padding-top: 35px; }
-  }
-
-  .landing {
-    position: relative;
-    isolation: isolate;
-    display: grid;
-    place-items: center;
-    height: 100svh;
-    overflow: hidden;
-    background: #111111;
-  }
-
-  .landing-background,
-  .landing-background img,
-  .landing-overlay {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    pointer-events: none;
-  }
-
-  .landing-background { filter: saturate(0.7); }
-
-  .video-filters { position: absolute; }
-
-  @media (prefers-color-scheme: dark) {
-    .landing { background: #000000; }
-    .landing-background { filter: saturate(0.7) url(#dark-video-highlights); }
-  }
-
-  .landing-overlay { background: rgb(0 0 0 / 12%); }
-
-  .landing h1 {
-    position: relative;
-    margin: 0;
-    padding: 24px;
-    color: #fff;
-    font-size: clamp(42px, 7vw, 112px);
-    font-weight: 400;
-    line-height: 1.1;
-    letter-spacing: -0.04em;
-    text-align: center;
-  }
-</style>
 
 <script>
   const video = document.querySelector<HTMLVideoElement>('#landing-video');

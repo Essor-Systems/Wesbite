@@ -1,13 +1,19 @@
 ---
 import * as stylex from '@stylexjs/stylex';
+import { base } from '../styles/base.stylex';
 import { s } from '../styles/site.stylex';
 import '../styles/global.css';
-interface Props { title: string; description: string; landing?: boolean; }
+interface Props {
+  title: string;
+  description: string;
+  landing?: boolean;
+}
 const { title, description, landing = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
+
 <!doctype html>
-<html lang="fr">
+<html {...stylex.attrs(base.element, base.document)} lang="fr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -17,8 +23,18 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    <link rel="icon" href="/favicon-light.png" type="image/png" media="(prefers-color-scheme: light)" />
-    <link rel="icon" href="/favicon-dark.png" type="image/png" media="(prefers-color-scheme: dark)" />
+    <link
+      rel="icon"
+      href="/favicon-light.png"
+      type="image/png"
+      media="(prefers-color-scheme: light)"
+    />
+    <link
+      rel="icon"
+      href="/favicon-dark.png"
+      type="image/png"
+      media="(prefers-color-scheme: dark)"
+    />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:site_name" content="Essor Systems" />
@@ -27,54 +43,46 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:url" content={canonical} />
     {import.meta.env.DEV && <link rel="stylesheet" href="/virtual:stylex.css" />}
   </head>
-  <body {...stylex.attrs(s.body)}>
-    <a href="#contenu" {...stylex.attrs(s.skip)}>Aller au contenu</a>
-    {landing ? <header class="landing-header">
-      <nav aria-label="Navigation principale" class="landing-nav">
-        <a href="/#about">About</a>
-        <a href="/#contact">Contact</a>
-      </nav>
-    </header> : <header {...stylex.attrs(s.container, s.header)}>
-      <nav aria-label="Navigation principale" {...stylex.attrs(s.nav)}>
-        <a href="/#about">About</a>
-        <a href="/#contact">Contact</a>
-      </nav>
-    </header>}
-    <main id="contenu" {...stylex.attrs(!landing && s.container)}><slot /></main>
-    <footer {...stylex.attrs(s.container, s.footer)}>
-      <span>© {new Date().getFullYear()} Essor Systems</span>
-      <div {...stylex.attrs(s.footerLinks)}><a href="/confidentialite">Confidentialité</a><a href="mailto:contact@essorsystems.com">contact@essorsystems.com</a></div>
+  <body {...stylex.attrs(base.element, base.body, s.body)}>
+    <a href="#contenu" {...stylex.attrs(base.element, base.link, s.skip)}>
+      Aller au contenu
+    </a>
+    {landing ? (
+      <header {...stylex.attrs(base.element, s.landingHeader)}>
+        <nav aria-label="Navigation principale" {...stylex.attrs(base.element, s.landingNav)}>
+          <a href="/#about" {...stylex.attrs(base.element, base.link, s.landingNavLink)}>
+            About
+          </a>
+          <a href="/#contact" {...stylex.attrs(base.element, base.link, s.landingNavLink)}>
+            Contact
+          </a>
+        </nav>
+      </header>
+    ) : (
+      <header {...stylex.attrs(base.element, s.container, s.header)}>
+        <nav aria-label="Navigation principale" {...stylex.attrs(base.element, s.nav)}>
+          <a href="/#about" {...stylex.attrs(base.element, base.link)}>
+            About
+          </a>
+          <a href="/#contact" {...stylex.attrs(base.element, base.link)}>
+            Contact
+          </a>
+        </nav>
+      </header>
+    )}
+    <main id="contenu" {...stylex.attrs(base.element, base.anchor, !landing && s.container)}>
+      <slot />
+    </main>
+    <footer {...stylex.attrs(base.element, s.container, s.footer)}>
+      <span {...stylex.attrs(base.element)}>© {new Date().getFullYear()} Essor Systems</span>
+      <div {...stylex.attrs(base.element, s.footerLinks)}>
+        <a {...stylex.attrs(base.element, base.link)} href="/confidentialite">
+          Confidentialité
+        </a>
+        <a {...stylex.attrs(base.element, base.link)} href="mailto:contact@essorsystems.com">
+          contact@essorsystems.com
+        </a>
+      </div>
     </footer>
   </body>
 </html>
-
-<style>
-  .landing-header {
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: 5;
-    display: flex;
-    justify-content: flex-end;
-    padding: 20px clamp(20px, 4vw, 56px);
-    background: transparent;
-    color: #fff;
-  }
-
-  .landing-nav {
-    display: flex;
-    align-items: center;
-    gap: 32px;
-    font-size: 30px;
-    font-weight: 600;
-  }
-
-  .landing-nav a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    text-underline-offset: 5px;
-  }
-
-  .landing-nav a:hover,
-  .landing-nav a:focus-visible { text-decoration: underline; }
-</style>

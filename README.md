@@ -25,10 +25,16 @@ The recipient is fixed on the server. The visitor's address becomes the reply-to
 ## Check the implementation
 
 ```sh
+bun run fmt:check
+bun run lint
 bun test
 bun run check
 bun run build
 ```
+
+`bun install` enables the pre-commit hook in `.githooks/pre-commit`. Before each commit, it formats staged files with Oxfmt, then runs Oxlint on staged JavaScript, TypeScript, and Astro files. Formatting changes are staged automatically, while unstaged changes are preserved. Run `bun run fmt` to format the project or `bun run lint:fix` to apply safe lint fixes.
+
+Oxfmt formats Astro templates and scripts. Oxlint checks scripts in Astro files, so keep running `bun run check` for Astro template and type diagnostics.
 
 The contact tests simulate the external email provider. They verify validation, origin checks, body limits, the honeypot, retries, and delivery failures. They do not send live email.
 

@@ -4,13 +4,19 @@ const shortText = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(
 export const ContactSubmission = Schema.Struct({
   name: shortText,
   company: shortText,
-  email: Schema.String.check(Schema.isMaxLength(254), Schema.isPattern(/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/)),
+  email: Schema.String.check(
+    Schema.isMaxLength(254),
+    Schema.isPattern(/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/),
+  ),
   message: Schema.String.check(Schema.isMinLength(10), Schema.isMaxLength(5000)),
   submissionId: Schema.String.check(Schema.isUUID(4)),
 });
 
 type Submission = typeof ContactSubmission.Type;
-export type ContactFields = Pick<Submission, 'name' | 'company' | 'email' | 'message' | 'submissionId'>;
+export type ContactFields = Pick<
+  Submission,
+  'name' | 'company' | 'email' | 'message' | 'submissionId'
+>;
 export type ContactState =
   | { kind: 'idle' }
   | { kind: 'success' }
@@ -53,8 +59,13 @@ function sendEmail({ submission, config }: { submission: Submission; config: Mai
     }
     const receipt = yield* Effect.tryPromise({
       try: async () => {
-        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(submission)));
-        const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+        const digest = await crypto.subtle.digest(
+          'SHA-256',
+          new TextEncoder().encode(JSON.stringify(submission)),
+        );
+        const fingerprint = Array.from(new Uint8Array(digest), (byte) =>
+          byte.toString(16).padStart(2, '0'),
+        ).join('');
         const response = await fetch('https://api.resend.com/emails', {
           method: 'POST',
           signal: AbortSignal.timeout(10_000),
@@ -89,17 +100,31 @@ function sendEmail({ submission, config }: { submission: Submission; config: Mai
   });
 }
 
-export async function submitContact({ request, config, publicOrigin }: { request: Request; config: MailConfig; publicOrigin?: string | undefined }): Promise<{ state: ContactState; fields: ContactFields }> {
+export async function submitContact({
+  request,
+  config,
+  publicOrigin,
+}: {
+  request: Request;
+  config: MailConfig;
+  publicOrigin?: string | undefined;
+}): Promise<{ state: ContactState; fields: ContactFields }> {
   let fields = emptyContactFields();
   const program = Effect.gen(function* () {
     const origin = request.headers.get('origin');
-    if ((origin !== new URL(request.url).origin && origin !== publicOrigin) ||
-      request.headers.get('content-type')?.split(';')[0] !== 'application/x-www-form-urlencoded') {
+    if (
+      (origin !== new URL(request.url).origin && origin !== publicOrigin) ||
+      request.headers.get('content-type')?.split(';')[0] !== 'application/x-www-form-urlencoded'
+    ) {
       return yield* Effect.fail({ kind: 'invalid' } satisfies SubmissionError);
     }
-    const form = yield* Effect.tryPromise({ try: () => readForm(request), catch: (): SubmissionError => ({ kind: 'invalid' }) });
+    const form = yield* Effect.tryPromise({
+      try: () => readForm(request),
+      catch: (): SubmissionError => ({ kind: 'invalid' }),
+    });
     // Bots filling the invisible field get no email and no delivery confirmation.
-    if (form.get('website')) return yield* Effect.fail({ kind: 'invalid' } satisfies SubmissionError);
+    if (form.get('website'))
+      return yield* Effect.fail({ kind: 'invalid' } satisfies SubmissionError);
     fields = {
       name: (form.get('name') ?? '').trim(),
       company: (form.get('company') ?? '').trim(),
@@ -112,15 +137,37 @@ export async function submitContact({ request, config, publicOrigin }: { request
     );
     yield* sendEmail({ submission, config });
   });
-  const state = await Effect.runPromise(program.pipe(Effect.match({
-    onSuccess: (): ContactState => ({ kind: 'success' }),
-    onFailure: (error): ContactState => {
-      switch (error.kind) {
-        case 'invalid': return { kind: 'error', status: 400, message: 'Vérifiez les champs du formulaire. Votre message doit contenir entre 10 et 5 000 caractères.' };
-        case 'unavailable': return { kind: 'error', status: 503, message: 'Le formulaire est momentanément indisponible. Vous pouvez nous écrire directement à contact@essorsystems.com.' };
-        case 'delivery': return { kind: 'error', status: 502, message: 'L’envoi n’a pas pu être confirmé. Réessayez dans un instant ou écrivez à contact@essorsystems.com.' };
-      }
-    },
-  })));
+  const state = await Effect.runPromise(
+    program.pipe(
+      Effect.match({
+        onSuccess: (): ContactState => ({ kind: 'success' }),
+        onFailure: (error): ContactState => {
+          switch (error.kind) {
+            case 'invalid':
+              return {
+                kind: 'error',
+                status: 400,
+                message:
+                  'Vérifiez les champs du formulaire. Votre message doit contenir entre 10 et 5 000 caractères.',
+              };
+            case 'unavailable':
+              return {
+                kind: 'error',
+                status: 503,
+                message:
+                  'Le formulaire est momentanément indisponible. Vous pouvez nous écrire directement à contact@essorsystems.com.',
+              };
+            case 'delivery':
+              return {
+                kind: 'error',
+                status: 502,
+                message:
+                  'L’envoi n’a pas pu être confirmé. Réessayez dans un instant ou écrivez à contact@essorsystems.com.',
+              };
+          }
+        },
+      }),
+    ),
+  );
   return { state, fields };
 }

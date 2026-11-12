@@ -2,15 +2,27 @@ import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { emptyContactFields, submitContact } from '../src/lib/contact';
 
 const config = { apiKey: 'test-api-key', from: 'Essor Systems <website@essorsystems.com>' };
-const valid = { ...emptyContactFields(), name: 'Camille Dupont', company: 'Transports Exemple', email: 'camille@example.com', message: 'Nous souhaitons simplifier notre planning.' };
+const valid = {
+  ...emptyContactFields(),
+  name: 'Camille Dupont',
+  company: 'Transports Exemple',
+  email: 'camille@example.com',
+  message: 'Nous souhaitons simplifier notre planning.',
+};
 function request(fields: Record<string, string> = valid, origin = 'https://essorsystems.com') {
   return new Request('https://essorsystems.com/', {
-    method: 'POST', headers: { origin, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields),
+    method: 'POST',
+    headers: { origin, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(fields),
   });
 }
 const fetchSpy = spyOn(globalThis, 'fetch');
-afterEach(() => { fetchSpy.mockReset(); });
-afterAll(() => { fetchSpy.mockRestore(); });
+afterEach(() => {
+  fetchSpy.mockReset();
+});
+afterAll(() => {
+  fetchSpy.mockRestore();
+});
 
 describe('contact submissions', () => {
   test('sends to the fixed recipient, uses reply-to, and preserves the idempotency key', async () => {
@@ -20,16 +32,31 @@ describe('contact submissions', () => {
     const call = fetchSpy.mock.calls[0];
     expect(call?.[0]).toBe('https://api.resend.com/emails');
     const options = call?.[1];
-    expect(options?.headers).toMatchObject({ 'Idempotency-Key': expect.stringContaining(`contact/${valid.submissionId}/`) });
-    expect(JSON.parse(String(options?.body))).toMatchObject({ to: ['contact@essorsystems.com'], reply_to: valid.email, text: expect.stringContaining(valid.message) });
+    expect(options?.headers).toMatchObject({
+      'Idempotency-Key': expect.stringContaining(`contact/${valid.submissionId}/`),
+    });
+    expect(JSON.parse(String(options?.body))).toMatchObject({
+      to: ['contact@essorsystems.com'],
+      reply_to: valid.email,
+      text: expect.stringContaining(valid.message),
+    });
     expect(JSON.parse(String(options?.body))).not.toHaveProperty('html');
   });
   test('accepts the configured public HTTPS origin behind a proxy', async () => {
     fetchSpy.mockResolvedValue(Response.json({ id: 'accepted-message' }));
     const proxiedRequest = new Request('http://essorsystems.com/', {
-      method: 'POST', headers: { origin: 'https://essorsystems.com', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(valid),
+      method: 'POST',
+      headers: {
+        origin: 'https://essorsystems.com',
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams(valid),
     });
-    const result = await submitContact({ request: proxiedRequest, config, publicOrigin: 'https://essorsystems.com' });
+    const result = await submitContact({
+      request: proxiedRequest,
+      config,
+      publicOrigin: 'https://essorsystems.com',
+    });
     expect(result.state).toEqual({ kind: 'success' });
   });
   test('deduplicates identical retries and gives edited messages a new key', async () => {
@@ -38,19 +65,31 @@ describe('contact submissions', () => {
     fetchSpy.mockResolvedValueOnce(Response.json({ id: 'accepted-message' }));
     await submitContact({ request: request(), config });
     await submitContact({ request: request(), config });
-    await submitContact({ request: request({ ...valid, message: 'Une nouvelle version de notre demande.' }), config });
-    const keys = fetchSpy.mock.calls.map(call => new Headers(call[1]?.headers).get('Idempotency-Key'));
+    await submitContact({
+      request: request({ ...valid, message: 'Une nouvelle version de notre demande.' }),
+      config,
+    });
+    const keys = fetchSpy.mock.calls.map((call) =>
+      new Headers(call[1]?.headers).get('Idempotency-Key'),
+    );
     expect(keys[0]).toBe(keys[1]);
     expect(keys[2]).not.toBe(keys[0]);
   });
   test('rejects invalid email addresses and preserves the message', async () => {
-    const result = await submitContact({ request: request({ ...valid, email: 'invalid' }), config });
+    const result = await submitContact({
+      request: request({ ...valid, email: 'invalid' }),
+      config,
+    });
     expect(result.state).toMatchObject({ kind: 'error', status: 400 });
     expect(result.fields.message).toBe(valid.message);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
   test('rejects cross-origin submissions', async () => {
-    const result = await submitContact({ request: request(valid, 'https://other.example'), config, publicOrigin: 'https://essorsystems.com' });
+    const result = await submitContact({
+      request: request(valid, 'https://other.example'),
+      config,
+      publicOrigin: 'https://essorsystems.com',
+    });
     expect(result.state).toMatchObject({ kind: 'error', status: 400 });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -60,22 +99,33 @@ describe('contact submissions', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
   test('rejects oversized request bodies', async () => {
-    const result = await submitContact({ request: request({ ...valid, message: 'a'.repeat(25_000) }), config });
+    const result = await submitContact({
+      request: request({ ...valid, message: 'a'.repeat(25_000) }),
+      config,
+    });
     expect(result.state).toMatchObject({ kind: 'error', status: 400 });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
   test('rejects invalid submission identifiers', async () => {
-    const result = await submitContact({ request: request({ ...valid, submissionId: 'bad\r\nheader' }), config });
+    const result = await submitContact({
+      request: request({ ...valid, submissionId: 'bad\r\nheader' }),
+      config,
+    });
     expect(result.state).toMatchObject({ kind: 'error', status: 400 });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
   test('does not claim success when email is unconfigured', async () => {
-    const result = await submitContact({ request: request(), config: { apiKey: undefined, from: undefined } });
+    const result = await submitContact({
+      request: request(),
+      config: { apiKey: undefined, from: undefined },
+    });
     expect(result.state).toMatchObject({ kind: 'error', status: 503 });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
   test('preserves fields when the provider rejects delivery', async () => {
-    fetchSpy.mockResolvedValue(Response.json({ message: 'private provider diagnostic' }, { status: 429 }));
+    fetchSpy.mockResolvedValue(
+      Response.json({ message: 'private provider diagnostic' }, { status: 429 }),
+    );
     const result = await submitContact({ request: request(), config });
     expect(result.state).toMatchObject({ kind: 'error', status: 502 });
     expect(result.fields).toEqual(valid);

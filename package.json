@@ -1,12 +1,20 @@
 {
   "name": "essorsystemsdotcom",
-  "type": "module",
   "private": true,
-  "devDependencies": {
-    "@astrojs/check": "^0.9.12",
-    "@stylexjs/unplugin": "^0.19.1",
-    "@types/bun": "^1.4.4",
-    "typescript": "~5.9.3"
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev --host 0.0.0.0",
+    "check": "astro check",
+    "build": "astro build",
+    "preview": "astro preview --host 0.0.0.0",
+    "start": "bun ./dist/server/entry.mjs",
+    "test": "bun test",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "lint": "oxlint --deny-warnings",
+    "lint:fix": "oxlint --fix --deny-warnings",
+    "precommit": "lint-staged --concurrent false",
+    "prepare": "if git rev-parse --git-dir >/dev/null 2>&1; then git config --local core.hooksPath .githooks; fi"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.12",
@@ -15,12 +23,18 @@
     "astro": "^7.4.10",
     "effect": "^4.1.4"
   },
-  "scripts": {
-    "dev": "astro dev --host 0.0.0.0",
-    "check": "astro check",
-    "build": "astro build",
-    "preview": "astro preview --host 0.0.0.0",
-    "start": "bun ./dist/server/entry.mjs",
-    "test": "bun test"
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@astrojs/compiler-rs": "^0.5.3",
+    "@stylexjs/unplugin": "^0.19.1",
+    "@types/bun": "^1.4.4",
+    "lint-staged": "^17.6.0",
+    "oxfmt": "^0.78.0",
+    "oxlint": "^1.93.0",
+    "typescript": "~5.9.3"
+  },
+  "lint-staged": {
+    "*": "oxfmt --no-error-on-unmatched-pattern",
+    "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,astro}": "oxlint --deny-warnings"
   }
 }
