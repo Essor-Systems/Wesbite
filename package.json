@@ -21,7 +21,8 @@
     "@lucide/astro": "^1.72.0",
     "@stylexjs/stylex": "^0.19.1",
     "astro": "^7.4.10",
-    "effect": "^4.1.4"
+    "effect": "^4.1.4",
+    "libphonenumber-js": "^1.13.16"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",

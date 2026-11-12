@@ -1,4 +1,5 @@
 import { Effect, Schema } from 'effect';
+import parsePhoneNumber, { isSupportedCountry } from 'libphonenumber-js/max';
 
 const shortText = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100));
 export const ContactSubmission = Schema.Struct({
@@ -8,6 +9,8 @@ export const ContactSubmission = Schema.Struct({
     Schema.isMaxLength(254),
     Schema.isPattern(/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/),
   ),
+  phone: Schema.String.check(Schema.isMaxLength(40), Schema.isPattern(/^\+?[0-9 .()-]+$/)),
+  phoneCountry: Schema.String,
   message: Schema.String.check(Schema.isMinLength(10), Schema.isMaxLength(5000)),
   submissionId: Schema.String.check(Schema.isUUID(4)),
 });
@@ -15,7 +18,7 @@ export const ContactSubmission = Schema.Struct({
 type Submission = typeof ContactSubmission.Type;
 export type ContactFields = Pick<
   Submission,
-  'name' | 'company' | 'email' | 'message' | 'submissionId'
+  'name' | 'company' | 'email' | 'phone' | 'phoneCountry' | 'message' | 'submissionId'
 >;
 export type ContactState =
   | { kind: 'idle' }
@@ -27,7 +30,15 @@ const MAX_BODY_BYTES = 24_000;
 const ProviderReceipt = Schema.Struct({ id: Schema.String.check(Schema.isMinLength(1)) });
 
 export function emptyContactFields(): ContactFields {
-  return { name: '', company: '', email: '', message: '', submissionId: crypto.randomUUID() };
+  return {
+    name: '',
+    company: '',
+    email: '',
+    phone: '',
+    phoneCountry: 'FR',
+    message: '',
+    submissionId: crypto.randomUUID(),
+  };
 }
 
 async function readForm(request: Request): Promise<URLSearchParams> {
@@ -82,7 +93,8 @@ function sendEmail({ submission, config }: { submission: Submission; config: Mai
             text: [
               `Nom : ${submission.name}`,
               `Entreprise : ${submission.company}`,
-              `E-mail : ${submission.email}`,
+              `Adresse électronique : ${submission.email}`,
+              `Téléphone : ${submission.phone}`,
               '',
               submission.message,
             ].join('\n'),
@@ -129,13 +141,25 @@ export async function submitContact({
       name: (form.get('name') ?? '').trim(),
       company: (form.get('company') ?? '').trim(),
       email: (form.get('email') ?? '').trim(),
+      phone: (form.get('phone') ?? '').trim(),
+      phoneCountry: (form.get('phoneCountry') ?? '').trim(),
       message: (form.get('message') ?? '').trim(),
       submissionId: form.get('submissionId') ?? '',
     };
     const submission = yield* Schema.decodeUnknownEffect(ContactSubmission)(fields).pipe(
       Effect.mapError((): SubmissionError => ({ kind: 'invalid' })),
     );
-    yield* sendEmail({ submission, config });
+    if (!isSupportedCountry(submission.phoneCountry)) {
+      return yield* Effect.fail({ kind: 'invalid' } satisfies SubmissionError);
+    }
+    const phone = parsePhoneNumber(submission.phone, {
+      defaultCountry: submission.phoneCountry,
+      extract: false,
+    });
+    if (!phone?.isValid()) {
+      return yield* Effect.fail({ kind: 'invalid' } satisfies SubmissionError);
+    }
+    yield* sendEmail({ submission: { ...submission, phone: phone.number }, config });
   });
   const state = await Effect.runPromise(
     program.pipe(
@@ -148,7 +172,7 @@ export async function submitContact({
                 kind: 'error',
                 status: 400,
                 message:
-                  'Vérifiez les champs du formulaire. Votre message doit contenir entre 10 et 5 000 caractères.',
+                  'Vérifiez votre adresse électronique et votre numéro de téléphone. Votre message doit contenir entre 10 et 5 000 caractères.',
               };
             case 'unavailable':
               return {

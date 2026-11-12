@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex';
 import { colors } from './tokens.stylex';
 
 export const s = stylex.create({
-  body: { backgroundColor: colors.page, color: colors.text, fontSize: 15, lineHeight: 1.7 },
+  body: { backgroundColor: colors.page, color: colors.text, fontSize: 19.5, lineHeight: 1.7 },
   container: {
     width: 'calc(100% - 112px)',
     maxWidth: 1280,
@@ -133,7 +133,14 @@ export const s = stylex.create({
     backgroundColor: 'transparent',
     '@media (max-width: 600px)': { padding: 22 },
   },
-  formTitle: { fontSize: 19, fontWeight: 650, letterSpacing: '-.5px', marginBottom: 6 },
+  formTitle: {
+    fontSize: 'clamp(24px, 4vw, 32px)',
+    fontWeight: 650,
+    lineHeight: 1.2,
+    letterSpacing: '-.5px',
+    marginBottom: 12,
+  },
+  formIntro: { fontSize: 16, lineHeight: 1.6, color: colors.muted, marginBottom: 24 },
   fields: {
     display: 'grid',
     gridTemplateColumns: '1fr 1fr',
@@ -146,7 +153,7 @@ export const s = stylex.create({
     gap: 7,
     marginBottom: 18,
     fontSize: 12,
-    fontWeight: 600,
+    fontWeight: 400,
   },
   input: {
     width: '100%',
@@ -164,6 +171,17 @@ export const s = stylex.create({
     '::placeholder': { color: colors.muted, fontSize: 13 },
   },
   textarea: { resize: 'vertical', minHeight: 150 },
+  phoneFields: {
+    display: 'grid',
+    gridTemplateColumns: {
+      default: 'minmax(0, 160px) minmax(0, 1fr)',
+      '@media (max-width: 350px)': 'minmax(0, 1fr)',
+    },
+    gap: 10,
+    marginBottom: 18,
+  },
+  phoneField: { minWidth: 0, marginBottom: 0 },
+  phoneCountry: { fontSize: 13 },
   fullButton: { width: '100%', justifyContent: 'space-between' },
   privacyNote: { marginTop: 15, fontSize: 10, lineHeight: 1.8, color: colors.muted },
   message: {
