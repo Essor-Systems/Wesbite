@@ -1,0 +1,180 @@
+---
+import * as stylex from '@stylexjs/stylex';
+import { base } from '../styles/base.stylex';
+import type { Variant } from '../lib/experiment';
+
+interface Props {
+  visitId: string;
+  variant: Variant;
+}
+const { visitId, variant } = Astro.props;
+---
+
+<div
+  {...stylex.attrs(base.element)}
+  hidden
+  data-analytics
+  data-visit={visitId}
+  data-variant={variant}
+></div>
+
+<script>
+  type TrackedEvent = { type: string; target?: string | null; value?: number | null };
+
+  const ENDPOINT = '/api/events';
+  const BATCH_SIZE = 40;
+  const FLUSH_INTERVAL_MS = 30_000;
+  // Time without any interaction stops counting after a minute.
+  const IDLE_AFTER_MS = 60_000;
+  const MAX_VALUE = 3_600_000;
+
+  const root = document.querySelector<HTMLElement>('[data-analytics]');
+  const visitId = root?.dataset['visit'];
+  const variant = root?.dataset['variant'];
+
+  if (visitId && variant) {
+    const queue: TrackedEvent[] = [];
+
+    const send = (unloading: boolean) => {
+      while (queue.length > 0) {
+        const body = JSON.stringify({ visitId, variant, events: queue.splice(0, BATCH_SIZE) });
+        const beaconSent =
+          unloading &&
+          navigator.sendBeacon?.(ENDPOINT, new Blob([body], { type: 'application/json' }));
+        if (!beaconSent) {
+          fetch(ENDPOINT, {
+            method: 'POST',
+            body,
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            keepalive: true,
+          }).catch(() => {});
+        }
+      }
+    };
+
+    const track = (type: string, target: string | null = null, value: number | null = null) => {
+      queue.push({ type, target: target?.slice(0, 200) ?? null, value });
+      if (queue.length >= BATCH_SIZE) send(false);
+    };
+
+    let referrer = 'direct';
+    try {
+      if (document.referrer) referrer = new URL(document.referrer).hostname;
+    } catch {}
+    track('page_view', referrer, Math.round(window.innerWidth));
+
+    // Active time: the page is visible and the visitor interacted within the last minute.
+    let visibleSince: number | null =
+      document.visibilityState === 'visible' ? performance.now() : null;
+    let lastInteraction = performance.now();
+    const countActiveTime = () => {
+      if (visibleSince === null) return;
+      const now = performance.now();
+      const end = Math.min(now, lastInteraction + IDLE_AFTER_MS);
+      const elapsed = Math.round(end - visibleSince);
+      visibleSince = now;
+      if (elapsed > 0) track('engagement', null, Math.min(elapsed, MAX_VALUE));
+    };
+    const markActive = () => {
+      const now = performance.now();
+      // Returning from idle starts a new active stretch instead of crediting the idle gap.
+      if (visibleSince !== null && now - lastInteraction > IDLE_AFTER_MS) {
+        countActiveTime();
+        visibleSince = now;
+      }
+      lastInteraction = now;
+    };
+    for (const type of ['pointerdown', 'pointermove', 'keydown', 'scroll', 'touchstart']) {
+      addEventListener(type, markActive, { passive: true, capture: true });
+    }
+
+    const leave = () => {
+      countActiveTime();
+      visibleSince = null;
+      send(true);
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') leave();
+      else {
+        visibleSince = performance.now();
+        lastInteraction = visibleSince;
+      }
+    });
+    addEventListener('pagehide', leave);
+    setInterval(() => {
+      countActiveTime();
+      send(false);
+    }, FLUSH_INTERVAL_MS);
+
+    document.addEventListener(
+      'click',
+      (event) => {
+        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+        if (!(link instanceof HTMLAnchorElement)) return;
+        const url = new URL(link.href, location.href);
+        track(
+          'navigate',
+          url.origin === location.origin
+            ? `${url.pathname}${url.hash}`
+            : url.protocol === 'mailto:'
+              ? 'mailto'
+              : url.host,
+        );
+      },
+      { capture: true },
+    );
+
+    // Field names only: the log never contains what visitors type.
+    const form = document.querySelector<HTMLFormElement>('#contact form');
+    if (form) {
+      let started = false;
+      const changed = new Set<string>();
+      const fieldName = (target: EventTarget | null) =>
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement
+          ? target.name
+          : '';
+      form.addEventListener('focusin', (event) => {
+        const name = fieldName(event.target);
+        if (!name || name === 'website' || started) return;
+        started = true;
+        track('form_start', name);
+      });
+      form.addEventListener('change', (event) => {
+        const name = fieldName(event.target);
+        if (!name || name === 'website' || changed.has(name)) return;
+        changed.add(name);
+        track('form_field', name);
+      });
+      form.addEventListener('submit', () => {
+        countActiveTime();
+        track('form_attempt');
+        send(true);
+      });
+    }
+
+    let deepest = 0;
+    let scheduled = false;
+    addEventListener(
+      'scroll',
+      () => {
+        if (scheduled) return;
+        scheduled = true;
+        requestAnimationFrame(() => {
+          scheduled = false;
+          const page = document.documentElement;
+          const depth = ((scrollY + innerHeight) / page.scrollHeight) * 100;
+          for (const mark of [25, 50, 75, 100]) {
+            if (depth >= mark - 1 && deepest < mark) {
+              deepest = mark;
+              track('scroll_depth', null, mark);
+            }
+          }
+        });
+      },
+      { passive: true },
+    );
+  }
+</script>

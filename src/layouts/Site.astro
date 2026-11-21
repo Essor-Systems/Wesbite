@@ -1,5 +1,6 @@
 ---
 import * as stylex from '@stylexjs/stylex';
+import { LockKeyhole } from '@lucide/astro';
 import { base } from '../styles/base.stylex';
 import { s } from '../styles/site.stylex';
 import '../styles/global.css';
@@ -7,8 +8,10 @@ interface Props {
   title: string;
   description: string;
   landing?: boolean;
+  nav?: boolean;
+  noindex?: boolean;
 }
-const { title, description, landing = false } = Astro.props;
+const { title, description, landing = false, nav = true, noindex = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
 
@@ -22,7 +25,11 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
+    {noindex ? (
+      <meta name="robots" content="noindex, nofollow" />
+    ) : (
+      <link rel="canonical" href={canonical} />
+    )}
     <link
       rel="icon"
       href="/favicon-light.png"
@@ -47,29 +54,30 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <a href="#contenu" {...stylex.attrs(base.element, base.link, s.skip)}>
       Aller au contenu
     </a>
-    {landing ? (
-      <header {...stylex.attrs(base.element, s.landingHeader)}>
-        <nav aria-label="Navigation principale" {...stylex.attrs(base.element, s.landingNav)}>
-          <a href="/#about" {...stylex.attrs(base.element, base.link, s.landingNavLink)}>
-            À propos
-          </a>
-          <a href="/#contact" {...stylex.attrs(base.element, base.link, s.landingNavLink)}>
-            Contact
-          </a>
-        </nav>
-      </header>
-    ) : (
-      <header {...stylex.attrs(base.element, s.container, s.header)}>
-        <nav aria-label="Navigation principale" {...stylex.attrs(base.element, s.nav)}>
-          <a href="/#about" {...stylex.attrs(base.element, base.link)}>
-            À propos
-          </a>
-          <a href="/#contact" {...stylex.attrs(base.element, base.link)}>
-            Contact
-          </a>
-        </nav>
-      </header>
-    )}
+    {nav &&
+      (landing ? (
+        <header {...stylex.attrs(base.element, s.landingHeader)}>
+          <nav aria-label="Navigation principale" {...stylex.attrs(base.element, s.landingNav)}>
+            <a href="/#about" {...stylex.attrs(base.element, base.link, s.landingNavLink)}>
+              À propos
+            </a>
+            <a href="/#contact" {...stylex.attrs(base.element, base.link, s.landingNavLink)}>
+              Contact
+            </a>
+          </nav>
+        </header>
+      ) : (
+        <header {...stylex.attrs(base.element, s.container, s.header)}>
+          <nav aria-label="Navigation principale" {...stylex.attrs(base.element, s.nav)}>
+            <a href="/#about" {...stylex.attrs(base.element, base.link)}>
+              À propos
+            </a>
+            <a href="/#contact" {...stylex.attrs(base.element, base.link)}>
+              Contact
+            </a>
+          </nav>
+        </header>
+      ))}
     <main id="contenu" {...stylex.attrs(base.element, base.anchor, !landing && s.container)}>
       <slot />
     </main>
@@ -81,6 +89,15 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
         </a>
         <a {...stylex.attrs(base.element, base.link)} href="mailto:contact@essorsystems.com">
           contact@essorsystems.com
+        </a>
+        <a {...stylex.attrs(base.element, base.link, s.footerAdmin)} href="/admin" rel="nofollow">
+          <LockKeyhole
+            {...stylex.attrs(base.element, base.icon)}
+            size={14}
+            stroke-width={1.5}
+            aria-hidden="true"
+          />
+          Administration
         </a>
       </div>
     </footer>

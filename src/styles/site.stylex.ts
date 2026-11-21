@@ -107,6 +107,7 @@ export const s = stylex.create({
     fontSize: 12,
   },
   footerLinks: { display: 'flex', flexWrap: 'wrap', gap: 22 },
+  footerAdmin: { display: 'inline-flex', alignItems: 'center', gap: 6 },
   skip: {
     position: 'absolute',
     top: -100,

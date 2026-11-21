@@ -4,13 +4,27 @@ import { ArrowRight, Check } from '@lucide/astro';
 import { getCountries, getCountryCallingCode } from 'libphonenumber-js/max';
 import { base } from '../styles/base.stylex';
 import { s } from '../styles/site.stylex';
+import { offer } from '../styles/offer.stylex';
 import type { ContactFields, ContactState } from '../lib/contact';
 
 interface Props {
   state: ContactState;
   fields: ContactFields;
+  visitId: string;
+  title?: string;
+  intro?: string;
+  submitLabel?: string;
+  compact?: boolean;
 }
-const { state, fields } = Astro.props;
+const {
+  state,
+  fields,
+  visitId,
+  title = 'On vous rappelle en 60 secondes.',
+  intro = 'Mettez-nous au défi.',
+  submitLabel = 'Lancer le défi',
+  compact = false,
+} = Astro.props;
 const countryNames = new Intl.DisplayNames(['fr'], { type: 'region' });
 const phoneCountries = getCountries()
   .map((code) => ({
@@ -27,7 +41,7 @@ const phoneCountries = getCountries()
 
 <section
   id="contact"
-  {...stylex.attrs(base.element, base.anchor, s.contact)}
+  {...stylex.attrs(base.element, base.anchor, compact ? offer.contactCompact : s.contact)}
   aria-labelledby="form-title"
 >
   <div {...stylex.attrs(base.element, s.form)}>
@@ -49,9 +63,9 @@ const phoneCountries = getCountries()
     ) : (
       <>
         <h2 id="form-title" {...stylex.attrs(base.element, base.text, base.anchor, s.formTitle)}>
-          On vous rappelle en 60 secondes.
+          {title}
         </h2>
-        <p {...stylex.attrs(base.element, base.text, s.formIntro)}>Mettez-nous au défi.</p>
+        <p {...stylex.attrs(base.element, base.text, s.formIntro)}>{intro}</p>
         {state.kind === 'error' && (
           <p role="alert" {...stylex.attrs(base.element, base.text, s.message)}>
             {state.message}
@@ -68,6 +82,12 @@ const phoneCountries = getCountries()
             type="hidden"
             name="submissionId"
             value={fields.submissionId}
+          />
+          <input
+            {...stylex.attrs(base.element, base.control)}
+            type="hidden"
+            name="visitId"
+            value={visitId}
           />
           <div {...stylex.attrs(base.element, s.hidden)} aria-hidden="true">
             <label {...stylex.attrs(base.element)} for="website">
@@ -187,7 +207,7 @@ const phoneCountries = getCountries()
             type="submit"
             {...stylex.attrs(base.element, base.control, base.button, s.button, s.fullButton)}
           >
-            Lancer le défi{' '}
+            {submitLabel}{' '}
             <ArrowRight
               {...stylex.attrs(base.element, base.icon)}
               size={17}
