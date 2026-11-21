@@ -7,7 +7,9 @@
     "check": "astro check",
     "build": "astro build",
     "preview": "astro preview --host 0.0.0.0",
-    "start": "bun ./dist/server/entry.mjs",
+    "deploy": "astro build && wrangler deploy",
+    "db:migrate": "wrangler d1 migrations apply essor-analytics --local",
+    "db:migrate:remote": "wrangler d1 migrations apply essor-analytics --remote",
     "test": "bun test",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
@@ -17,22 +19,26 @@
     "prepare": "if git rev-parse --git-dir >/dev/null 2>&1; then git config --local core.hooksPath .githooks; fi"
   },
   "dependencies": {
-    "@astrojs/node": "^11.1.12",
+    "@astrojs/cloudflare": "^14.4.9",
+    "@effect/sql-d1": "^4.1.5",
     "@lucide/astro": "^1.72.0",
     "@stylexjs/stylex": "^0.19.1",
     "astro": "^7.4.10",
-    "effect": "^4.1.4",
+    "effect": "^4.1.5",
+    "jose": "^6.2.18",
     "libphonenumber-js": "^1.13.16"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@astrojs/compiler-rs": "^0.5.3",
+    "@effect/sql-sqlite-bun": "^4.1.5",
     "@stylexjs/unplugin": "^0.19.1",
     "@types/bun": "^1.4.4",
     "lint-staged": "^17.6.0",
     "oxfmt": "^0.78.0",
     "oxlint": "^1.93.0",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "wrangler": "^4.166.0"
   },
   "lint-staged": {
     "*": "oxfmt --no-error-on-unmatched-pattern",

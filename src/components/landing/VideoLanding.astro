@@ -1,0 +1,100 @@
+---
+import * as stylex from '@stylexjs/stylex';
+import { base } from '../../styles/base.stylex';
+import { landing } from '../../styles/landing.stylex';
+import { s } from '../../styles/site.stylex';
+import ContactForm from '../ContactForm.astro';
+import type { ContactFields, ContactState } from '../../lib/contact';
+
+interface Props {
+  state: ContactState;
+  fields: ContactFields;
+  visitId: string;
+}
+const { state, fields, visitId } = Astro.props;
+---
+
+<section {...stylex.attrs(base.element, landing.hero)} aria-labelledby="hero-title">
+  <svg
+    {...stylex.attrs(base.element, base.icon, landing.videoFilters)}
+    width="0"
+    height="0"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <defs>
+      <filter id="dark-video-highlights" color-interpolation-filters="sRGB">
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues="0 0.25 0.5 0.6 0.7" />
+          <feFuncG type="table" tableValues="0 0.25 0.5 0.6 0.7" />
+          <feFuncB type="table" tableValues="0 0.25 0.5 0.6 0.7" />
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
+  <picture {...stylex.attrs(base.element, landing.layer, landing.background)} aria-hidden="true">
+    <source srcset="/videos/truck-dark.jpg" media="(prefers-color-scheme: dark)" />
+    <img
+      {...stylex.attrs(base.element, landing.layer)}
+      src="/videos/truck-light.jpg"
+      alt=""
+      fetchpriority="high"
+    />
+  </picture>
+  <video
+    id="landing-video"
+    {...stylex.attrs(base.element, base.anchor, landing.layer, landing.background)}
+    autoplay
+    muted
+    loop
+    playsinline
+    preload="none"
+    aria-hidden="true"
+  ></video>
+  <div {...stylex.attrs(base.element, landing.layer, landing.overlay)} aria-hidden="true"></div>
+  <h1 id="hero-title" {...stylex.attrs(base.element, base.text, base.anchor, landing.title)}>
+    Essor Systems
+  </h1>
+</section>
+<div {...stylex.attrs(base.element, s.container)}>
+  <section
+    id="about"
+    {...stylex.attrs(base.element, base.anchor, landing.about)}
+    aria-labelledby="about-title"
+  >
+    <h2 id="about-title" {...stylex.attrs(base.element, base.text, base.anchor, s.sectionTitle)}>
+      À propos
+    </h2>
+    <p {...stylex.attrs(base.element, base.text, s.proseText)}>
+      Essor Systems conçoit des logiciels sur mesure pour les transporteurs français et européens.
+    </p>
+  </section>
+  <ContactForm state={state} fields={fields} visitId={visitId} />
+</div>
+
+<script>
+  const video = document.querySelector<HTMLVideoElement>('#landing-video');
+  const darkMode = window.matchMedia('(prefers-color-scheme: dark)');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  function updateVideo() {
+    if (!video) return;
+
+    if (reducedMotion.matches) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      return;
+    }
+
+    video.muted = true;
+    video.defaultPlaybackRate = 0.7;
+    video.playbackRate = 0.7;
+    video.src = darkMode.matches ? '/videos/truck-dark.mp4' : '/videos/truck-light.mp4';
+    video.play().catch(() => {});
+  }
+
+  updateVideo();
+  darkMode.addEventListener('change', updateVideo);
+  reducedMotion.addEventListener('change', updateVideo);
+</script>

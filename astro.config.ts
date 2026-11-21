@@ -1,10 +1,12 @@
 import { defineConfig } from 'astro/config';
-import node from '@astrojs/node';
+import cloudflare from '@astrojs/cloudflare';
 import stylex from '@stylexjs/unplugin';
 
 export default defineConfig({
   site: 'https://essorsystems.com',
-  adapter: node({ mode: 'standalone' }),
+  // The site uses neither Astro sessions nor image transforms, so no KV or Images binding is needed.
+  adapter: cloudflare({ imageService: 'passthrough' }),
+  session: false,
   // The contact handler validates Origin, including HTTPS behind a reverse proxy.
   security: {
     checkOrigin: false,

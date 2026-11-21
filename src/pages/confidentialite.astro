@@ -28,13 +28,26 @@ import Site from '../layouts/Site.astro';
       Le formulaire utilise Resend pour transmettre votre message à notre messagerie. Les
       informations sont accessibles aux personnes chargées de traiter votre demande et aux
       prestataires nécessaires à l’hébergement du site et à l’acheminement des courriels. Le site ne
-      crée pas de base de données de vos messages.
+      conserve pas vos messages dans une base de données.
     </p>
     <h2 {...stylex.attrs(base.element, base.text, s.cardTitle, s.proseText)}>Navigation</h2>
     <p {...stylex.attrs(base.element, base.text, s.proseText)}>
-      Ce site n’utilise ni cookies publicitaires ni outils de mesure d’audience. Le site utilise les
+      Ce site n’utilise ni cookies publicitaires ni outils de mesure tiers. Le site utilise les
       polices disponibles sur votre appareil. Votre préférence de thème est appliquée directement
       par votre navigateur.
+    </p>
+    <h2 {...stylex.attrs(base.element, base.text, s.cardTitle, s.proseText)}>
+      Mesure d’audience et test de la page d’accueil
+    </h2>
+    <p {...stylex.attrs(base.element, base.text, s.proseText)}>
+      Nous comparons deux versions de la page d’accueil. Deux cookies internes au site, conservés 13
+      mois au plus, retiennent la version qui vous est présentée et un identifiant aléatoire de
+      navigateur. Sur cette page, nous enregistrons votre visite, les liens cliqués, la profondeur
+      de défilement, le temps passé et l’utilisation du formulaire (les champs remplis, jamais leur
+      contenu). Ces mesures servent uniquement à savoir quelle version est la plus utile. Elles ne
+      contiennent ni votre adresse IP ni ce que vous saisissez, ne sont pas croisées avec d’autres
+      données, ne sont pas transmises à des tiers et sont supprimées après 25 mois. Elles sont
+      hébergées par Cloudflare.
     </p>
     <h2 {...stylex.attrs(base.element, base.text, s.cardTitle, s.proseText)}>
       Une question ou une demande concernant vos données ?
