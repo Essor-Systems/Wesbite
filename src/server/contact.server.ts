@@ -1,6 +1,11 @@
 import { Effect, Schema } from 'effect';
 import parsePhoneNumber, { isSupportedCountry } from 'libphonenumber-js/max';
-import { CONTACT_ERRORS, type ContactPost, type ContactState } from '~/shared/contact';
+import {
+  CONTACT_ERRORS,
+  CONTACT_FAILURES,
+  type ContactOutcome,
+  type ContactPost,
+} from '~/shared/contact';
 import { isUuid, type Variant } from '~/shared/experiment';
 import { Analytics } from './analytics.server';
 import { Background } from './background.server';
@@ -60,10 +65,10 @@ export const submitContact = Effect.fn('Contact.submit')(function* ({
   const background = yield* Background;
   const visitId = isUuid(post.visitId) ? post.visitId : null;
 
-  const state: ContactState = yield* Effect.gen(function* () {
+  const outcome: ContactOutcome = yield* Effect.gen(function* () {
     const submission = yield* validate(post);
     // A resubmitted form keeps its submission ID, so it is stored and notified only once.
-    const isNew = yield* messages
+    const saved = yield* messages
       .save({
         id: submission.submissionId,
         name: submission.name,
@@ -78,7 +83,7 @@ export const submitContact = Effect.fn('Contact.submit')(function* ({
         Effect.tapError((error) => Effect.logError('Could not store the message', error)),
         Effect.mapError(() => 'unavailable' as const),
       );
-    if (isNew) yield* background.run(messages.notify(submission.submissionId));
+    if (saved === 'stored') yield* background.run(messages.notify(submission.submissionId));
     return { kind: 'success' } as const;
   }).pipe(
     Effect.catchTag('InvalidSubmission', () => Effect.succeed(CONTACT_ERRORS.invalid)),
@@ -92,10 +97,11 @@ export const submitContact = Effect.fn('Contact.submit')(function* ({
         visitId,
         visitorId,
         variant,
-        type: state.kind === 'success' ? 'form_submitted' : 'form_error',
-        target: state.kind === 'error' ? String(state.status) : undefined,
+        type: outcome.kind === 'success' ? 'form_submitted' : 'form_error',
+        target:
+          outcome.kind === 'error' ? String(CONTACT_FAILURES[outcome.reason].status) : undefined,
       })
       .pipe(Effect.catch((error) => Effect.logError('Could not log the form outcome', error)));
   }
-  return state;
+  return outcome;
 });

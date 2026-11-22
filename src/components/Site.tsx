@@ -7,20 +7,23 @@ import { s } from '~/styles/site.stylex';
 import { Icon } from './Icon';
 
 /**
- * The page frame: skip link, navigation, content and footer.
- * `landing` is the full-screen video page, whose navigation sits over the video; `nav={false}`
- * hides the navigation, as on the admin pages.
+ * How the page is framed. `standard` has a navigation above the content; `overlay` is the
+ * full-screen video page, whose navigation sits over the video; `bare` has no navigation, as on
+ * the admin pages and the A/B test's offer page.
  */
-export function Site(props: ParentProps<{ landing?: boolean; nav?: boolean }>) {
-  const options = merge({ landing: false, nav: true }, props);
+export type SiteFrame = 'standard' | 'overlay' | 'bare';
+
+/** The page frame: skip link, navigation, content and footer. */
+export function Site(props: ParentProps<{ frame?: SiteFrame }>) {
+  const options = merge({ frame: 'standard' as SiteFrame }, props);
   return (
     <>
       <a href="#contenu" {...stylex.attrs(base.element, base.link, s.skip)}>
         Aller au contenu
       </a>
-      <Show when={options.nav}>
+      <Show when={options.frame !== 'bare'}>
         <Show
-          when={options.landing}
+          when={options.frame === 'overlay'}
           fallback={
             <header {...stylex.attrs(base.element, s.container, s.header)}>
               <nav aria-label="Navigation principale" {...stylex.attrs(base.element, s.nav)}>
@@ -48,7 +51,7 @@ export function Site(props: ParentProps<{ landing?: boolean; nav?: boolean }>) {
       </Show>
       <main
         id="contenu"
-        {...stylex.attrs(base.element, base.anchor, !options.landing && s.container)}
+        {...stylex.attrs(base.element, base.anchor, options.frame !== 'overlay' && s.container)}
       >
         {options.children}
       </main>

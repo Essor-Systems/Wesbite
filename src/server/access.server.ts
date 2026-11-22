@@ -5,10 +5,44 @@ import { ADMIN_DOMAIN, type AdminIdentity, type LoginState } from '~/shared/admi
 /** Cloudflare Access adds this header to every request it lets through. */
 export const ACCESS_JWT_HEADER = 'cf-access-jwt-assertion';
 
+/** The verified email address behind a token. */
 export type Admin = { email: string };
+
+declare const verified: unique symbol;
+
+/**
+ * An admin whose Cloudflare Access token was checked. Nothing else produces one, so a function
+ * that takes a `VerifiedAdmin` (or an effect that needs `AdminSession`) cannot be reached by
+ * anyone who skipped the check.
+ */
+export type VerifiedAdmin = AdminIdentity & { readonly [verified]: true };
+
+/**
+ * Vouches for an identity. Only this module calls it after a successful check, and the test
+ * harness calls it to act as an admin.
+ */
+export const trustAdmin = (identity: AdminIdentity): VerifiedAdmin => identity as VerifiedAdmin;
+
+/**
+ * The signed-in admin, provided by `runAsAdmin` and required by every effect that reads or changes
+ * admin data. Running such an effect with `runServer` is a compile error.
+ */
+export class AdminSession extends Context.Service<AdminSession, VerifiedAdmin>()(
+  'essor/AdminSession',
+) {}
 
 /** Fetches the full Access identity for a token. Replaced in tests. */
 export type IdentityFetcher = (token: string) => Promise<unknown>;
+
+/**
+ * The "Cloudflare account members" login method, which only accepts members of the Essor Systems
+ * Cloudflare account. People who sign in with it may use any address. The login method and the way
+ * to look up an identity come together: without both there is no member login.
+ */
+export interface MemberLogin {
+  idp: string;
+  identity: IdentityFetcher;
+}
 
 export interface AccessConfig {
   /** For example `https://essorsystems.cloudflareaccess.com`. */
@@ -16,12 +50,7 @@ export interface AccessConfig {
   /** The Application Audience (AUD) tag of the Access application. */
   audience: string;
   keys: JWTVerifyGetKey;
-  /**
-   * The "Cloudflare account members" login method, which only accepts members of the Essor
-   * Systems Cloudflare account. People who sign in with it may use any address.
-   */
-  memberIdp?: string | undefined;
-  identity?: IdentityFetcher;
+  members?: MemberLogin | undefined;
 }
 
 /** Accepts `team.cloudflareaccess.com` with or without the scheme and trailing slash. */
@@ -49,12 +78,12 @@ export function accessConfig(
     keys = createRemoteJWKSet(new URL('/cdn-cgi/access/certs', issuer));
     keySets.set(issuer, keys);
   }
+  const idp = memberIdp?.trim();
   return {
     issuer,
     audience: aud,
     keys,
-    memberIdp: memberIdp?.trim() || undefined,
-    identity: (token) => fetchIdentity(issuer, token),
+    members: idp ? { idp, identity: (token) => fetchIdentity(issuer, token) } : undefined,
   } satisfies AccessConfig;
 }
 
@@ -78,18 +107,23 @@ const Identity = Schema.Struct({
 const memberCache = new Map<string, { member: boolean; expires: number }>();
 const MAX_CACHED_TOKENS = 200;
 
-function isAccountMember(token: string, email: string, expires: number, config: AccessConfig) {
+function isAccountMember(
+  token: string,
+  email: string,
+  expires: number,
+  members: MemberLogin | undefined,
+) {
   return Effect.gen(function* () {
-    const { memberIdp, identity } = config;
-    if (!memberIdp || !identity) return false;
-    const key = `${memberIdp} ${token}`;
+    if (!members) return false;
+    const { idp, identity } = members;
+    const key = `${idp} ${token}`;
     const cached = memberCache.get(key);
     if (cached && cached.expires > Date.now()) return cached.member;
     const found = yield* Effect.tryPromise(() => identity(token)).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(Identity)),
     );
     // The identity must be the one the token was issued for, from the members-only login.
-    const member = found.idp.id === memberIdp && found.email.toLowerCase() === email;
+    const member = found.idp.id === idp && found.email.toLowerCase() === email;
     if (memberCache.size >= MAX_CACHED_TOKENS) memberCache.clear();
     memberCache.set(key, { member, expires });
     return member;
@@ -123,7 +157,7 @@ export function verifyAccessToken(
     if (!email) return Option.none<Admin>();
     if (isAdminEmail(email)) return Option.some<Admin>({ email });
     const expires = (payload.exp ?? 0) * 1000;
-    const member = yield* isAccountMember(token, email, expires, config);
+    const member = yield* isAccountMember(token, email, expires, config.members);
     return member ? Option.some<Admin>({ email }) : Option.none<Admin>();
   }).pipe(Effect.catch(() => Effect.succeed(Option.none<Admin>())));
 }
@@ -155,7 +189,7 @@ export interface AccessSettings {
 /** Works out who is signed in to /admin from the request's Cloudflare Access token. */
 export class AdminAccess extends Context.Service<
   AdminAccess,
-  { identify(request: Request): Effect.Effect<Option.Option<AdminIdentity>> }
+  { identify(request: Request): Effect.Effect<Option.Option<VerifiedAdmin>> }
 >()('essor/AdminAccess') {
   static readonly layer = (settings: AccessSettings) => {
     const config = accessConfig(settings.teamDomain, settings.audience, settings.memberIdp);
@@ -165,10 +199,10 @@ export class AdminAccess extends Context.Service<
         identify: (request) =>
           settings.localAccess
             ? Effect.succeed(
-                Option.some<AdminIdentity>({ email: 'développement local', source: 'local' }),
+                Option.some(trustAdmin({ email: 'développement local', source: 'local' })),
               )
             : verifyAccessToken(request.headers.get(ACCESS_JWT_HEADER), config).pipe(
-                Effect.map(Option.map((admin): AdminIdentity => ({ ...admin, source: 'access' }))),
+                Effect.map(Option.map((admin) => trustAdmin({ ...admin, source: 'access' }))),
               ),
       }),
     );

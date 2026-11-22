@@ -1,18 +1,11 @@
 import { Schema } from 'effect';
 import { VARIANT_LABELS, VARIANTS, type Variant } from './experiment';
+import { CLIENT_EVENT_TYPES, type ClientEventType } from './tracking';
 
-/** Events the browser may report. Form outcomes are only recorded by the server. */
-export const CLIENT_EVENT_TYPES = [
-  'page_view',
-  'navigate',
-  'form_start',
-  'form_field',
-  'form_attempt',
-  'scroll_depth',
-  'engagement',
-] as const;
-export type ClientEventType = (typeof CLIENT_EVENT_TYPES)[number];
+export { CLIENT_EVENT_TYPES, type ClientEventType, type TrackedEvent } from './tracking';
 export type ServerEventType = 'form_submitted' | 'form_error';
+/** Every type the event log can hold. */
+export type EventType = ClientEventType | ServerEventType;
 
 export const MAX_BATCH_EVENTS = 40;
 export const MAX_EVENTS_PER_VISIT = 1_000;
@@ -123,7 +116,7 @@ export function compareRates(
 
 export interface TypeCount {
   variant: Variant;
-  type: string;
+  type: EventType;
   count: number;
 }
 
@@ -131,7 +124,7 @@ export interface LogEntry {
   id: number;
   visitId: string;
   variant: Variant;
-  type: string;
+  type: EventType;
   target: string | null;
   value: number | null;
   createdAt: number;

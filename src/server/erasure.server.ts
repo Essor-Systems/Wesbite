@@ -2,6 +2,7 @@ import { Clock, Context, Effect, Layer } from 'effect';
 import { and, count, desc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import parsePhoneNumber from 'libphonenumber-js/max';
 import { isUuid } from '~/shared/experiment';
+import { AdminSession } from './access.server';
 import { Database, type DatabaseError } from './db.server';
 import { contactMessages, erasures, events } from './db/schema';
 
@@ -65,14 +66,15 @@ export class Erasures extends Context.Service<
   Erasures,
   {
     /** Shows what an erasure would delete, without deleting anything. */
-    find(query: PersonQuery): Effect.Effect<PersonData, DatabaseError>;
+    find(query: PersonQuery): Effect.Effect<PersonData, DatabaseError, AdminSession>;
     /**
      * Deletes everything `find` finds and records the erasure, without any detail about the
-     * person. Measurement events go first, so if the messages cannot be deleted, running the
-     * request again still finds them and the events linked to them.
+     * person, under the signed-in admin's address. Measurement events go first, so if the
+     * messages cannot be deleted, running the request again still finds them and the events
+     * linked to them.
      */
-    erase(query: PersonQuery, admin: string): Effect.Effect<Erasure, DatabaseError>;
-    history(limit?: number): Effect.Effect<Erasure[], DatabaseError>;
+    erase(query: PersonQuery): Effect.Effect<Erasure, DatabaseError, AdminSession>;
+    history(limit?: number): Effect.Effect<Erasure[], DatabaseError, AdminSession>;
   }
 >()('essor/Erasures') {
   static readonly layer: Layer.Layer<Erasures, never, Database> = Layer.effect(
@@ -152,7 +154,8 @@ export class Erasures extends Context.Service<
         return { messages, browsers: browsers.length, events: found?.count ?? 0 };
       });
 
-      const erase = Effect.fn('Erasures.erase')(function* (query: PersonQuery, admin: string) {
+      const erase = Effect.fn('Erasures.erase')(function* (query: PersonQuery) {
+        const { email: admin } = yield* AdminSession;
         const { messages, visits, browsers } = yield* collect(query);
         const deletedEvents = yield* db
           .delete(events)

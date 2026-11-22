@@ -96,7 +96,7 @@ describe('Cloudflare Access verification', () => {
 describe('Cloudflare account member sign-in', () => {
   const MEMBER_IDP = 'members-idp-id';
   const member = (identity: (token: string) => Promise<unknown>) =>
-    ({ ...config, memberIdp: MEMBER_IDP, identity }) satisfies AccessConfig;
+    ({ ...config, members: { idp: MEMBER_IDP, identity } }) satisfies AccessConfig;
   const check = (jwt: string, withConfig: AccessConfig) =>
     Effect.runPromise(verifyAccessToken(jwt, withConfig));
 
@@ -124,15 +124,11 @@ describe('Cloudflare account member sign-in', () => {
     }
   });
 
-  test('does not look up identities when the member login is not configured', async () => {
-    let lookups = 0;
-    const identity = async () => {
-      lookups++;
-      return { email: 'nobody@gmail.com', idp: { id: MEMBER_IDP } };
-    };
+  // A lookup function without a member login method, or the reverse, cannot be written: both
+  // come in `members`, so this is the only way the member login can be off.
+  test('admits only team addresses when the member login is not configured', async () => {
     const jwt = await token({ email: 'nobody@gmail.com' });
-    expect(Option.isNone(await check(jwt, { ...config, identity }))).toBe(true);
-    expect(lookups).toBe(0);
+    expect(Option.isNone(await check(jwt, config))).toBe(true);
   });
 
   test('looks up each token once, but still verifies its signature every time', async () => {

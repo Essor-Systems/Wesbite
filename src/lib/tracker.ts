@@ -3,17 +3,17 @@
  * active time and which form fields were used (never what was typed) to /api/events.
  * Browser only; `startTracking` returns a function that stops it and sends what is left.
  */
-type TrackedEvent = { type: string; target?: string | null; value?: number | null };
+import type { Variant } from '~/shared/experiment';
+import { SCROLL_MARKS, type ScrollMark, type TrackedEvent } from '~/shared/tracking';
+import { hidden, hide, interact, tick, visible, type Presence } from './engagement';
 
 const ENDPOINT = '/api/events';
 const BATCH_SIZE = 40;
 const FLUSH_INTERVAL_MS = 30_000;
-// Time without any interaction stops counting after a minute.
-const IDLE_AFTER_MS = 60_000;
 const MAX_VALUE = 3_600_000;
 const INTERACTIONS = ['pointerdown', 'pointermove', 'keydown', 'scroll', 'touchstart'] as const;
 
-export function startTracking(visitId: string, variant: string): () => void {
+export function startTracking(visitId: string, variant: Variant): () => void {
   const queue: TrackedEvent[] = [];
   const cleanups: Array<() => void> = [];
   const listen = <K extends keyof WindowEventMap>(
@@ -44,8 +44,9 @@ export function startTracking(visitId: string, variant: string): () => void {
     }
   };
 
-  const track = (type: string, target: string | null = null, value: number | null = null) => {
-    queue.push({ type, target: target?.slice(0, 200) ?? null, value });
+  // The event's type decides which fields it must have, and the server limits a target's length.
+  const track = (event: TrackedEvent) => {
+    queue.push('target' in event ? { ...event, target: event.target.slice(0, 200) } : event);
     if (queue.length >= BATCH_SIZE) send(false);
   };
 
@@ -53,45 +54,30 @@ export function startTracking(visitId: string, variant: string): () => void {
   try {
     if (document.referrer) referrer = new URL(document.referrer).hostname;
   } catch {}
-  track('page_view', referrer, Math.round(window.innerWidth));
+  track({ type: 'page_view', target: referrer, value: Math.round(window.innerWidth) });
 
-  // Active time: the page is visible and the visitor interacted within the last minute.
-  let visibleSince: number | null =
-    document.visibilityState === 'visible' ? performance.now() : null;
-  let lastInteraction = performance.now();
-  const countActiveTime = () => {
-    if (visibleSince === null) return;
-    const now = performance.now();
-    const end = Math.min(now, lastInteraction + IDLE_AFTER_MS);
-    const elapsed = Math.round(end - visibleSince);
-    visibleSince = now;
-    if (elapsed > 0) track('engagement', null, Math.min(elapsed, MAX_VALUE));
+  // Active time: the page is visible and the visitor interacted within the last minute. The
+  // state machine decides what to credit; this only reports it.
+  let presence: Presence =
+    document.visibilityState === 'visible' ? visible(performance.now()) : hidden;
+  const advance = (step: { presence: Presence; credit: number }) => {
+    presence = step.presence;
+    if (step.credit > 0) track({ type: 'engagement', value: Math.min(step.credit, MAX_VALUE) });
   };
-  const markActive = () => {
-    const now = performance.now();
-    // Returning from idle starts a new active stretch instead of crediting the idle gap.
-    if (visibleSince !== null && now - lastInteraction > IDLE_AFTER_MS) {
-      countActiveTime();
-      visibleSince = now;
-    }
-    lastInteraction = now;
-  };
+  const countActiveTime = () => advance(tick(presence, performance.now()));
+  const markActive = () => advance(interact(presence, performance.now()));
   for (const type of INTERACTIONS) {
     window.addEventListener(type, markActive, { passive: true, capture: true });
     cleanups.push(() => window.removeEventListener(type, markActive, { capture: true }));
   }
 
   const leave = () => {
-    countActiveTime();
-    visibleSince = null;
+    advance(hide(presence, performance.now()));
     send(true);
   };
   const onVisibility = () => {
     if (document.visibilityState === 'hidden') leave();
-    else {
-      visibleSince = performance.now();
-      lastInteraction = visibleSince;
-    }
+    else presence = visible(performance.now());
   };
   document.addEventListener('visibilitychange', onVisibility);
   cleanups.push(() => document.removeEventListener('visibilitychange', onVisibility));
@@ -106,14 +92,15 @@ export function startTracking(visitId: string, variant: string): () => void {
     const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
     if (!(link instanceof HTMLAnchorElement)) return;
     const url = new URL(link.href, location.href);
-    track(
-      'navigate',
-      url.origin === location.origin
-        ? `${url.pathname}${url.hash}`
-        : url.protocol === 'mailto:'
-          ? 'mailto'
-          : url.host,
-    );
+    track({
+      type: 'navigate',
+      target:
+        url.origin === location.origin
+          ? `${url.pathname}${url.hash}`
+          : url.protocol === 'mailto:'
+            ? 'mailto'
+            : url.host,
+    });
   };
   document.addEventListener('click', onClick, { capture: true });
   cleanups.push(() => document.removeEventListener('click', onClick, { capture: true }));
@@ -133,17 +120,17 @@ export function startTracking(visitId: string, variant: string): () => void {
       const name = fieldName(event.target);
       if (!name || name === 'website' || started) return;
       started = true;
-      track('form_start', name);
+      track({ type: 'form_start', target: name });
     };
     const onChange = (event: Event) => {
       const name = fieldName(event.target);
       if (!name || name === 'website' || changed.has(name)) return;
       changed.add(name);
-      track('form_field', name);
+      track({ type: 'form_field', target: name });
     };
     const onSubmit = () => {
       countActiveTime();
-      track('form_attempt');
+      track({ type: 'form_attempt' });
       send(true);
     };
     form.addEventListener('focusin', onFocusIn);
@@ -156,7 +143,7 @@ export function startTracking(visitId: string, variant: string): () => void {
     });
   }
 
-  let deepest = 0;
+  let deepest: ScrollMark | 0 = 0;
   let scheduled = false;
   listen(
     window,
@@ -168,10 +155,10 @@ export function startTracking(visitId: string, variant: string): () => void {
         scheduled = false;
         const page = document.documentElement;
         const depth = ((scrollY + innerHeight) / page.scrollHeight) * 100;
-        for (const mark of [25, 50, 75, 100]) {
+        for (const mark of SCROLL_MARKS) {
           if (depth >= mark - 1 && deepest < mark) {
             deepest = mark;
-            track('scroll_depth', null, mark);
+            track({ type: 'scroll_depth', value: mark });
           }
         }
       });

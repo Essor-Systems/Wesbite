@@ -1,10 +1,10 @@
 import * as stylex from '@stylexjs/stylex';
 import { createEffect } from 'solid-js';
-import type { ContactFields, ContactState } from '~/shared/contact';
 import { base } from '~/styles/base.stylex';
 import { landing } from '~/styles/landing.stylex';
 import { s } from '~/styles/site.stylex';
 import { ContactForm } from '../ContactForm';
+import type { LandingProps } from './props';
 
 /**
  * Plays the background video that matches the colour scheme, slowly, and not at all for visitors
@@ -38,11 +38,7 @@ function playBackground(video: HTMLVideoElement) {
 }
 
 /** Version A: a full-screen video hero, then the About section and the contact form. */
-export function VideoLanding(props: {
-  state: ContactState;
-  fields: ContactFields;
-  visitId: string;
-}) {
+export function VideoLanding(props: LandingProps) {
   let video: HTMLVideoElement | undefined;
   createEffect(
     () => video,

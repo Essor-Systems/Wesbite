@@ -4,6 +4,7 @@ import * as SQLiteBunDrizzle from 'drizzle-orm/effect-sqlite-bun';
 import { Effect, Layer, Logger, ManagedRuntime } from 'effect';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { AdminSession, trustAdmin } from '~/server/access.server';
 import { Analytics } from '~/server/analytics.server';
 import { Background } from '~/server/background.server';
 import { Database } from '~/server/db.server';
@@ -48,6 +49,9 @@ export interface TestOptions {
   sender?: string | undefined;
 }
 
+/** The admin that test programs run as. */
+export const TEST_ADMIN = trustAdmin({ email: 'team@essorsystems.com', source: 'access' });
+
 /** A fresh in-memory app: every service, a fake mailer, and background work that is collected. */
 export function testApp({ binding, sender = 'site@example.com' }: TestOptions = {}) {
   const background: Promise<unknown>[] = [];
@@ -64,8 +68,9 @@ export function testApp({ binding, sender = 'site@example.com' }: TestOptions = 
   );
   const runtime = ManagedRuntime.make(layer);
   return {
-    run: <A, E>(program: Effect.Effect<A, E, Layer.Success<typeof layer>>) =>
-      runtime.runPromise(program),
+    /** Runs a program as `TEST_ADMIN`, so admin-only operations can be tested too. */
+    run: <A, E>(program: Effect.Effect<A, E, Layer.Success<typeof layer> | AdminSession>) =>
+      runtime.runPromise(Effect.provideService(program, AdminSession, TEST_ADMIN)),
     /** Waits for work handed to `Background`, as `waitUntil` would after a response. */
     settle: async () => {
       await Promise.all(background.splice(0));

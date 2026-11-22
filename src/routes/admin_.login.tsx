@@ -33,7 +33,7 @@ export const Route = createFileRoute('/admin_/login')({
 function Login() {
   const page = Route.useLoaderData();
   return (
-    <Site nav={false}>
+    <Site frame="bare">
       <div {...stylex.attrs(base.element, admin.authCard)}>
         <h1 {...stylex.attrs(base.element, base.text, admin.title)}>Administration</h1>
         <p {...stylex.attrs(base.element, base.text, admin.authText)}>

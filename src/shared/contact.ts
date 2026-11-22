@@ -10,10 +10,35 @@ export interface ContactFields {
   /** The form's UUID, so a resubmitted form is stored once. */
   submissionId: string;
 }
-export type ContactState =
-  | { kind: 'idle' }
-  | { kind: 'success' }
-  | { kind: 'error'; status: number; message: string };
+/** Why a post was refused. Each reason has one HTTP status and one message for the visitor. */
+export const CONTACT_FAILURES = {
+  invalid: {
+    status: 400,
+    message:
+      'Vérifiez votre adresse électronique et votre numéro de téléphone. Votre message doit contenir entre 10 et 5 000 caractères.',
+  },
+  unavailable: {
+    status: 503,
+    message:
+      'Le formulaire est momentanément indisponible. Vous pouvez nous écrire directement à contact@essorsystems.com.',
+  },
+} as const;
+export type ContactFailure = keyof typeof CONTACT_FAILURES;
+
+/** What a post came to. The server only ever produces these two. */
+export type ContactOutcome = { kind: 'success' } | { kind: 'error'; reason: ContactFailure };
+
+/**
+ * What the form shows. `idle` and `sending` exist only in the browser, and sending always ends in
+ * an outcome, so the form cannot be left sending.
+ *
+ *   idle ──submit──▶ sending ──▶ success
+ *                       ▲   └───▶ error ──submit──▶ sending
+ */
+export type ContactFormState = { kind: 'idle' } | { kind: 'sending' } | ContactOutcome;
+
+/** What a page can load with: nothing posted yet, or the outcome of a post without JavaScript. */
+export type InitialContactState = Exclude<ContactFormState, { kind: 'sending' }>;
 
 export function emptyContactFields(submissionId: string = crypto.randomUUID()): ContactFields {
   return {
@@ -28,19 +53,29 @@ export function emptyContactFields(submissionId: string = crypto.randomUUID()): 
 }
 
 export const CONTACT_ERRORS = {
-  invalid: {
-    kind: 'error',
-    status: 400,
-    message:
-      'Vérifiez votre adresse électronique et votre numéro de téléphone. Votre message doit contenir entre 10 et 5 000 caractères.',
-  },
-  unavailable: {
-    kind: 'error',
-    status: 503,
-    message:
-      'Le formulaire est momentanément indisponible. Vous pouvez nous écrire directement à contact@essorsystems.com.',
-  },
-} as const satisfies Record<string, Extract<ContactState, { kind: 'error' }>>;
+  invalid: { kind: 'error', reason: 'invalid' },
+  unavailable: { kind: 'error', reason: 'unavailable' },
+} as const satisfies Record<ContactFailure, ContactOutcome>;
+
+/** The `?contact=` value a post made without JavaScript redirects with: `sent`, or the reason. */
+export type ContactRedirect = 'sent' | ContactFailure;
+
+const REDIRECT_OUTCOMES = {
+  sent: { kind: 'success' },
+  ...CONTACT_ERRORS,
+} as const satisfies Record<ContactRedirect, ContactOutcome>;
+
+export const redirectOf = (outcome: ContactOutcome): ContactRedirect =>
+  outcome.kind === 'success' ? 'sent' : outcome.reason;
+
+export const outcomeOfRedirect = (redirect: ContactRedirect): ContactOutcome =>
+  REDIRECT_OUTCOMES[redirect];
+
+/** Parses the `?contact=` search parameter, ignoring any value that is not one of ours. */
+export const parseContactRedirect = (value: unknown): ContactRedirect | undefined =>
+  typeof value === 'string' && Object.hasOwn(REDIRECT_OUTCOMES, value)
+    ? (value as ContactRedirect)
+    : undefined;
 
 /** Everything a contact post carries: the fields, the visit it came from, and the honeypot. */
 export interface ContactPost {

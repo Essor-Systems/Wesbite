@@ -8,7 +8,7 @@ import { Icon } from '~/components/Icon';
 import { ADMIN_DESCRIPTION, seo } from '~/lib/seo';
 import { reportQuery } from '~/queries/admin';
 import { ERASURE_PATH, PERIOD_DAYS, PERIOD_LABELS, periodOf } from '~/shared/admin';
-import type { Report } from '~/shared/analytics';
+import type { EventType, Report } from '~/shared/analytics';
 import { VARIANT_LABELS, VARIANTS, type Variant } from '~/shared/experiment';
 import { count, dateTimeShort, duration, percent } from '~/shared/format';
 import { admin } from '~/styles/admin.stylex';
@@ -29,7 +29,7 @@ export const Route = createFileRoute('/admin/')({
   component: Results,
 });
 
-const EVENT_LABELS: Record<string, string> = {
+const EVENT_LABELS: Record<EventType, string> = {
   page_view: 'Visite',
   navigate: 'Clic sur un lien',
   form_start: 'Formulaire commencé',
@@ -41,7 +41,7 @@ const EVENT_LABELS: Record<string, string> = {
   engagement: 'Temps actif',
 };
 
-function eventDetail(type: string, target: string | null, value: number | null) {
+function eventDetail(type: EventType, target: string | null, value: number | null) {
   if (type === 'engagement' && value !== null) return `+${duration(value)}`;
   if (type === 'scroll_depth' && value !== null) return `${value} %`;
   if (type === 'page_view') return `${target ?? ''}${value ? ` · ${value} px` : ''}`;
@@ -113,7 +113,7 @@ function Rank(props: { index: number; visits: number }) {
 
 function Dashboard(props: { report: Report }) {
   const eventTypes = () => [...new Set(props.report.typeCounts.map((row) => row.type))];
-  const countFor = (variant: Variant, type: string) =>
+  const countFor = (variant: Variant, type: EventType) =>
     props.report.typeCounts.find((row) => row.variant === variant && row.type === type)?.count ?? 0;
 
   return (
@@ -215,7 +215,7 @@ function Dashboard(props: { report: Report }) {
                   {(type) => (
                     <tr {...stylex.attrs(base.element)}>
                       <th scope="row" {...stylex.attrs(base.element, admin.td)}>
-                        {EVENT_LABELS[type] ?? type}
+                        {EVENT_LABELS[type]}
                       </th>
                       <For each={VARIANTS}>
                         {(variant) => (
@@ -268,9 +268,7 @@ function Dashboard(props: { report: Report }) {
                       <td {...stylex.attrs(base.element, admin.td)}>
                         {VARIANT_LABELS[entry.variant].charAt(0)}
                       </td>
-                      <td {...stylex.attrs(base.element, admin.td)}>
-                        {EVENT_LABELS[entry.type] ?? entry.type}
-                      </td>
+                      <td {...stylex.attrs(base.element, admin.td)}>{EVENT_LABELS[entry.type]}</td>
                       <td {...stylex.attrs(base.element, admin.td)}>
                         {eventDetail(entry.type, entry.target, entry.value)}
                       </td>

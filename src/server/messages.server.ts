@@ -6,13 +6,18 @@ import {
   MESSAGE_RETENTION_MS,
   MESSAGES_ADMIN_URL,
   NOTIFY_WINDOW_MS,
+  notificationOf,
   STALE_SENDING_MS,
   type MessageInbox,
   type NewMessage,
-  type StoredMessage,
+  type NotifyStatus,
+  type ReceivedMessage,
+  type SaveResult,
+  type Settlement,
 } from '~/shared/messages';
 import { CONTACT_INBOX } from '~/shared/site';
 import { dateTimeLong } from '~/shared/format';
+import { type AdminSession } from './access.server';
 import { Database, type DatabaseError } from './db.server';
 import { contactMessages } from './db/schema';
 import { Mailer, type OutgoingEmail } from './mailer.server';
@@ -29,7 +34,7 @@ const oneLine = (value: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-export function notificationEmail(message: StoredMessage, from: string): OutgoingEmail {
+export function notificationEmail(message: ReceivedMessage, from: string): OutgoingEmail {
   return {
     from: { email: from, name: 'Site Essor Systems' },
     to: CONTACT_INBOX,
@@ -54,7 +59,7 @@ export function notificationEmail(message: StoredMessage, from: string): Outgoin
   };
 }
 
-const storedColumns = {
+const receivedColumns = {
   id: contactMessages.id,
   createdAt: contactMessages.createdAt,
   name: contactMessages.name,
@@ -64,21 +69,28 @@ const storedColumns = {
   message: contactMessages.message,
   variant: contactMessages.variant,
   visitId: contactMessages.visitId,
+};
+
+const notificationColumns = {
   notifyStatus: contactMessages.notifyStatus,
   notifyAttempts: contactMessages.notifyAttempts,
   notifyError: contactMessages.notifyError,
 };
 
+/**
+ * The states a notification can be claimed from. Every other state is either in flight (`sending`,
+ * until it goes stale) or final (`sent`, or `failed` with no attempts left).
+ */
+const CLAIMABLE: ReadonlyArray<NotifyStatus> = ['pending', 'failed'];
+
 /** The contact inbox: stored messages and their email notifications to the team. */
 export class Messages extends Context.Service<
   Messages,
   {
-    /**
-     * Stores a message once per submission ID. Returns false when it was already stored, such as
-     * a form submitted twice.
-     */
-    save(message: NewMessage): Effect.Effect<boolean, DatabaseError>;
-    list(options?: { limit?: number }): Effect.Effect<MessageInbox, DatabaseError>;
+    /** Stores a message once per submission ID. */
+    save(message: NewMessage): Effect.Effect<SaveResult, DatabaseError>;
+    /** The inbox, for admins only. */
+    list(options?: { limit?: number }): Effect.Effect<MessageInbox, DatabaseError, AdminSession>;
     /**
      * Sends the team notification for one message, at most once at a time: the row is claimed by
      * marking it as sending before the email goes out. `skipped` means the message is already
@@ -105,17 +117,24 @@ export class Messages extends Context.Service<
           .values({ ...message, createdAt: now })
           .onConflictDoNothing()
           .returning({ id: contactMessages.id });
-        return inserted.length > 0;
+        return inserted.length > 0 ? ('stored' as const) : ('duplicate' as const);
       });
 
       const list = Effect.fn('Messages.list')(function* ({ limit = 200 }: { limit?: number } = {}) {
-        const messages: StoredMessage[] = yield* db
-          .select(storedColumns)
+        const rows = yield* db
+          .select({ ...receivedColumns, ...notificationColumns })
           .from(contactMessages)
           .orderBy(desc(contactMessages.createdAt))
           .limit(limit);
         const [total] = yield* db.select({ count: count() }).from(contactMessages);
-        return { messages, total: total?.count ?? 0, notifying: mailer.enabled };
+        return {
+          messages: rows.map(({ notifyStatus, notifyAttempts, notifyError, ...received }) => ({
+            ...received,
+            notification: notificationOf({ notifyStatus, notifyAttempts, notifyError }),
+          })),
+          total: total?.count ?? 0,
+          notifying: mailer.enabled,
+        };
       });
 
       /** Pending or failed messages with attempts left, and interrupted sends. */
@@ -123,7 +142,7 @@ export class Messages extends Context.Service<
         and(
           lt(contactMessages.notifyAttempts, MAX_NOTIFY_ATTEMPTS),
           or(
-            inArray(contactMessages.notifyStatus, ['pending', 'failed']),
+            inArray(contactMessages.notifyStatus, [...CLAIMABLE]),
             and(
               eq(contactMessages.notifyStatus, 'sending'),
               lt(contactMessages.notifyUpdatedAt, now - STALE_SENDING_MS),
@@ -132,8 +151,7 @@ export class Messages extends Context.Service<
         );
 
       const notify = Effect.fn('Messages.notify')(function* (id: string) {
-        const sender = mailer.sender;
-        if (!mailer.enabled || !sender) return 'unconfigured' as const;
+        if (!mailer.enabled) return 'unconfigured' as const;
         const now = yield* Clock.currentTimeMillis;
         const [claimed] = yield* db
           .update(contactMessages)
@@ -143,24 +161,36 @@ export class Messages extends Context.Service<
             notifyUpdatedAt: now,
           })
           .where(and(eq(contactMessages.id, id), due(now)))
-          .returning(storedColumns);
+          .returning({ ...receivedColumns, attempt: contactMessages.notifyAttempts });
         if (!claimed) return 'skipped' as const;
-        const outcome = yield* mailer.send(notificationEmail(claimed, sender)).pipe(
-          Effect.timeoutOrElse({
-            duration: SEND_TIMEOUT_MS,
-            orElse: () => Effect.fail({ code: 'TIMEOUT' }),
-          }),
-          Effect.match({
-            onSuccess: () => ({ status: 'sent' as const, error: null }),
-            onFailure: ({ code }) => ({ status: 'failed' as const, error: code }),
-          }),
-        );
+        const outcome: Settlement = yield* mailer
+          .send(notificationEmail(claimed, mailer.sender))
+          .pipe(
+            Effect.timeoutOrElse({
+              duration: SEND_TIMEOUT_MS,
+              orElse: () => Effect.fail({ code: 'TIMEOUT' }),
+            }),
+            Effect.match({
+              onSuccess: (): Settlement => ({ status: 'sent', error: null }),
+              onFailure: ({ code }): Settlement => ({ status: 'failed', error: code }),
+            }),
+          );
         const done = yield* Clock.currentTimeMillis;
+        // Only the attempt that claimed the row may settle it: if this send outlived its claim and
+        // another attempt took over, its result must not overwrite the newer state.
         yield* db
           .update(contactMessages)
           .set({ notifyStatus: outcome.status, notifyError: outcome.error, notifyUpdatedAt: done })
-          .where(eq(contactMessages.id, id));
-        if (outcome.error) yield* Effect.logError('Contact notification failed', outcome.error);
+          .where(
+            and(
+              eq(contactMessages.id, id),
+              eq(contactMessages.notifyStatus, 'sending'),
+              eq(contactMessages.notifyAttempts, claimed.attempt),
+            ),
+          );
+        if (outcome.status === 'failed') {
+          yield* Effect.logError('Contact notification failed', outcome.error);
+        }
         return outcome.status;
       });
 

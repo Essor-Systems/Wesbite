@@ -2,10 +2,10 @@ import { CircleCheck, Eraser, UserSearch } from '@lucide/solid';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/solid-query';
 import { createFileRoute, useNavigate } from '@tanstack/solid-router';
 import * as stylex from '@stylexjs/stylex';
-import { createSignal, For, Show } from 'solid-js';
+import { createSignal, For, Match, Show, Switch, type ParentProps } from 'solid-js';
 import { AdminHeader } from '~/components/admin/AdminHeader';
 import { Icon } from '~/components/Icon';
-import { erasePerson } from '~/functions/admin.functions';
+import { erasePerson, type PersonSearchResult } from '~/functions/admin.functions';
 import { ADMIN_DESCRIPTION, seo } from '~/lib/seo';
 import { erasuresQuery, personQuery } from '~/queries/admin';
 import { ERASURE_PATH } from '~/shared/admin';
@@ -182,21 +182,34 @@ function Erasure() {
   );
 }
 
+const foundOf = (result: PersonSearchResult) =>
+  result.status === 'found' ? result.data : undefined;
+
+/** The result box for one search: its heading, then whatever the search turned up. */
+function ResultPanel(props: ParentProps<{ q: string }>) {
+  return (
+    <section
+      aria-labelledby="found-title"
+      {...stylex.attrs(base.element, admin.panel, admin.section)}
+    >
+      <h2 id="found-title" {...stylex.attrs(base.element, base.text, admin.panelTitle)}>
+        Données trouvées pour « {props.q} »
+      </h2>
+      {props.children}
+    </section>
+  );
+}
+
 /** What an erasure of one person would delete, and the confirmation that does it. */
 function PersonResult(props: { q: string }) {
   const navigate = useNavigate({ from: Route.fullPath });
   const queryClient = useQueryClient();
   const person = useQuery(() => personQuery(props.q));
-  const found = () => {
-    const result = person.data;
-    return result?.status === 'found' ? result.data : undefined;
-  };
-  const nothingFound = () => {
-    const data = found();
-    return data !== undefined && data.messages.length === 0 && data.events === 0;
-  };
 
-  const [confirmed, setConfirmed] = createSignal(false);
+  // The confirmation belongs to the person it was given for. This component stays mounted while
+  // the search changes, so a plain flag would carry a tick for one person over to the next.
+  const [confirmedFor, setConfirmedFor] = createSignal<string>();
+  const confirmed = () => confirmedFor() === props.q;
   const erase = useMutation(() => ({
     mutationFn: (q: string) => erasePerson({ data: { q, confirm: true } }),
     // Not awaited: Solid holds the screen until a mutation settles, and the navigation that
@@ -206,98 +219,97 @@ function PersonResult(props: { q: string }) {
       void navigate({ search: { effacement: result.id } });
     },
   }));
+  // Likewise a failure is shown only beside the person it failed for.
+  const failed = () => erase.isError && erase.variables === props.q;
 
   return (
-    <>
-      <Show when={person.data?.status === 'invalid'}>
-        <p role="alert" {...stylex.attrs(base.element, base.text, s.message)}>
-          Saisissez une adresse électronique, un numéro de téléphone ou un identifiant (UUID).
-        </p>
-      </Show>
-
-      <Show when={found()}>
-        {(data) => (
-          <section
-            aria-labelledby="found-title"
-            {...stylex.attrs(base.element, admin.panel, admin.section)}
-          >
-            <h2 id="found-title" {...stylex.attrs(base.element, base.text, admin.panelTitle)}>
-              Données trouvées pour « {props.q} »
-            </h2>
-            <Show
-              when={!nothingFound()}
-              fallback={
-                <p {...stylex.attrs(base.element, base.text, admin.muted)}>
-                  Aucune donnée liée à cette personne n’est enregistrée par le site. Vérifiez tout
-                  de même la messagerie contact@essorsystems.com.
-                </p>
-              }
-            >
-              <div {...stylex.attrs(base.element, erasure.summary)}>
-                <p {...stylex.attrs(base.element, base.text)}>
-                  {plural(data().messages.length, 'message')} de contact
-                </p>
-                <p {...stylex.attrs(base.element, base.text)}>
-                  {plural(data().events, 'événement')} de mesure d’audience, venant de{' '}
-                  {plural(data().browsers, 'navigateur')}
-                </p>
-              </div>
-              <Show when={data().messages.length > 0}>
-                <ul {...stylex.attrs(base.element, erasure.found)}>
-                  <For each={data().messages}>
-                    {(message) => (
-                      <li {...stylex.attrs(base.element, erasure.foundItem)}>
-                        <strong {...stylex.attrs(base.element)}>
-                          {message.name} · {message.company}
-                        </strong>
-                        <br />
-                        <span {...stylex.attrs(base.element, admin.muted)}>
-                          {message.email} · {message.phone} ·{' '}
-                          {dateTimeLong.format(message.createdAt)}
-                        </span>
-                      </li>
-                    )}
-                  </For>
-                </ul>
-              </Show>
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (confirmed()) erase.mutate(props.q);
-                }}
-                {...stylex.attrs(base.element)}
-              >
-                <label for="confirm" {...stylex.attrs(base.element, erasure.confirm)}>
-                  <input
-                    id="confirm"
-                    name="confirm"
-                    type="checkbox"
-                    required
-                    checked={confirmed()}
-                    onChange={(event) => setConfirmed(event.currentTarget.checked)}
-                    {...stylex.attrs(base.element, base.control, erasure.checkbox)}
-                  />
-                  Je confirme que cette personne a demandé l’effacement de ses données. La
-                  suppression est définitive.
-                </label>
-                <Show when={erase.isError}>
-                  <p role="alert" {...stylex.attrs(base.element, base.text, s.message)}>
-                    L’effacement a échoué. Rien n’a été enregistré comme terminé : relancez la
-                    recherche et réessayez.
+    <Show when={person.data}>
+      {(result) => (
+        <Switch>
+          <Match when={result().status === 'invalid'}>
+            <p role="alert" {...stylex.attrs(base.element, base.text, s.message)}>
+              Saisissez une adresse électronique, un numéro de téléphone ou un identifiant (UUID).
+            </p>
+          </Match>
+          <Match when={result().status === 'empty'}>
+            <ResultPanel q={props.q}>
+              <p {...stylex.attrs(base.element, base.text, admin.muted)}>
+                Aucune donnée liée à cette personne n’est enregistrée par le site. Vérifiez tout de
+                même la messagerie contact@essorsystems.com.
+              </p>
+            </ResultPanel>
+          </Match>
+          <Match when={foundOf(result())}>
+            {(data) => (
+              <ResultPanel q={props.q}>
+                <div {...stylex.attrs(base.element, erasure.summary)}>
+                  <p {...stylex.attrs(base.element, base.text)}>
+                    {plural(data().messages.length, 'message')} de contact
                   </p>
+                  <p {...stylex.attrs(base.element, base.text)}>
+                    {plural(data().events, 'événement')} de mesure d’audience, venant de{' '}
+                    {plural(data().browsers, 'navigateur')}
+                  </p>
+                </div>
+                <Show when={data().messages.length > 0}>
+                  <ul {...stylex.attrs(base.element, erasure.found)}>
+                    <For each={data().messages}>
+                      {(message) => (
+                        <li {...stylex.attrs(base.element, erasure.foundItem)}>
+                          <strong {...stylex.attrs(base.element)}>
+                            {message.name} · {message.company}
+                          </strong>
+                          <br />
+                          <span {...stylex.attrs(base.element, admin.muted)}>
+                            {message.email} · {message.phone} ·{' '}
+                            {dateTimeLong.format(message.createdAt)}
+                          </span>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
                 </Show>
-                <button
-                  type="submit"
-                  disabled={erase.isPending}
-                  {...stylex.attrs(base.element, base.control, base.button, s.button)}
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (confirmed()) erase.mutate(props.q);
+                  }}
+                  {...stylex.attrs(base.element)}
                 >
-                  <Icon of={Eraser} /> Effacer définitivement
-                </button>
-              </form>
-            </Show>
-          </section>
-        )}
-      </Show>
-    </>
+                  <label for="confirm" {...stylex.attrs(base.element, erasure.confirm)}>
+                    <input
+                      id="confirm"
+                      name="confirm"
+                      type="checkbox"
+                      required
+                      checked={confirmed()}
+                      onChange={(event) =>
+                        setConfirmedFor(event.currentTarget.checked ? props.q : undefined)
+                      }
+                      {...stylex.attrs(base.element, base.control, erasure.checkbox)}
+                    />
+                    Je confirme que cette personne a demandé l’effacement de ses données. La
+                    suppression est définitive.
+                  </label>
+                  <Show when={failed()}>
+                    <p role="alert" {...stylex.attrs(base.element, base.text, s.message)}>
+                      L’effacement a échoué. Rien n’a été enregistré comme terminé : relancez la
+                      recherche et réessayez.
+                    </p>
+                  </Show>
+                  <button
+                    type="submit"
+                    disabled={erase.isPending}
+                    {...stylex.attrs(base.element, base.control, base.button, s.button)}
+                  >
+                    <Icon of={Eraser} /> Effacer définitivement
+                  </button>
+                </form>
+              </ResultPanel>
+            )}
+          </Match>
+        </Switch>
+      )}
+    </Show>
   );
 }

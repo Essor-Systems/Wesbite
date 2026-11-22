@@ -9,11 +9,13 @@ import {
   type EventBatch,
   type LogEntry,
   type Report,
+  type EventType,
   type ServerEventType,
   type TypeCount,
   type VariantRow,
 } from '~/shared/analytics';
 import type { Variant } from '~/shared/experiment';
+import type { AdminSession } from './access.server';
 import { Database, type DatabaseError } from './db.server';
 import { events } from './db/schema';
 
@@ -21,6 +23,9 @@ import { events } from './db/schema';
 const INSERT_CHUNK = 14;
 
 type NewEvent = typeof events.$inferInsert;
+
+/** Compares the event type column with a known type, so the report cannot name one that is not. */
+const isType = (type: EventType) => sql`${events.type} = ${type}`;
 
 export interface ServerEvent {
   visitId: string;
@@ -40,7 +45,11 @@ export class Analytics extends Context.Service<
       visitorId: string | null;
     }): Effect.Effect<number, DatabaseError>;
     recordServerEvent(event: ServerEvent): Effect.Effect<void, DatabaseError>;
-    report(input: { since: number; logLimit?: number }): Effect.Effect<Report, DatabaseError>;
+    /** The A/B test results, for admins only. */
+    report(input: {
+      since: number;
+      logLimit?: number;
+    }): Effect.Effect<Report, DatabaseError, AdminSession>;
     purgeExpired: Effect.Effect<void, DatabaseError>;
   }
 >()('essor/Analytics') {
@@ -109,17 +118,17 @@ export class Analytics extends Context.Service<
               visitId: events.visitId,
               variant: sql<Variant>`min(${events.variant})`.as('variant'),
               visitorId: sql<string | null>`max(${events.visitorId})`.as('visitor_id'),
-              started: sql<number>`max(${events.type} = 'form_start')`.as('started'),
-              submitted: sql<number>`max(${events.type} = 'form_submitted')`.as('submitted'),
+              started: sql<number>`max(${isType('form_start')})`.as('started'),
+              submitted: sql<number>`max(${isType('form_submitted')})`.as('submitted'),
               activeMs:
-                sql<number>`min(sum(case when ${events.type} = 'engagement' then ${events.value} else 0 end), ${MAX_VISIT_ACTIVE_MS})`.as(
+                sql<number>`min(sum(case when ${isType('engagement')} then ${events.value} else 0 end), ${MAX_VISIT_ACTIVE_MS})`.as(
                   'active_ms',
                 ),
             })
             .from(events)
             .where(gte(events.createdAt, since))
             .groupBy(events.visitId)
-            .having(sql`max(${events.type} = 'page_view') = 1`),
+            .having(sql`max(${isType('page_view')}) = 1`),
         );
         return db
           .with(visits)

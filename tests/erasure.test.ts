@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Effect } from 'effect';
 import type { NewMessage } from '~/shared/messages';
+import type { AdminSession } from '~/server/access.server';
 import { Analytics } from '~/server/analytics.server';
 import { Erasures, parsePersonQuery, type PersonQuery } from '~/server/erasure.server';
 import { Messages } from '~/server/messages.server';
@@ -41,8 +42,9 @@ function setup() {
         ),
       ),
     );
-  const erasures = <A, E>(use: (service: Erasures['Service']) => Effect.Effect<A, E>) =>
-    run(Erasures.use(use));
+  const erasures = <A, E>(
+    use: (service: Erasures['Service']) => Effect.Effect<A, E, AdminSession>,
+  ) => run(Erasures.use(use));
   return { count, message, visit, erasures };
 }
 
@@ -95,9 +97,7 @@ describe('erasure', () => {
     await visit(crypto.randomUUID(), browser, 2);
     await visit(crypto.randomUUID(), crypto.randomUUID(), 4);
 
-    const erasure = await erasures((e) =>
-      e.erase(query('camille@example.com'), 'team@essorsystems.com'),
-    );
+    const erasure = await erasures((e) => e.erase(query('camille@example.com')));
     expect(erasure).toMatchObject({ messagesDeleted: 1, eventsDeleted: 5 });
     expect(await count('contact_messages')).toBe(1);
     expect(await count('events')).toBe(4);
@@ -108,9 +108,7 @@ describe('erasure', () => {
     expect(JSON.stringify(logged)).not.toContain('camille');
     expect(logged).toEqual(erasure);
 
-    const again = await erasures((e) =>
-      e.erase(query('camille@example.com'), 'team@essorsystems.com'),
-    );
+    const again = await erasures((e) => e.erase(query('camille@example.com')));
     expect(again).toMatchObject({ messagesDeleted: 0, eventsDeleted: 0 });
   });
 
@@ -129,7 +127,7 @@ describe('erasure', () => {
     await visit(formVisit, browser, 2);
     await visit(crypto.randomUUID(), browser);
     await visit(crypto.randomUUID(), null);
-    const erasure = await erasures((e) => e.erase(query(browser), 'team@essorsystems.com'));
+    const erasure = await erasures((e) => e.erase(query(browser)));
     expect(erasure).toMatchObject({ messagesDeleted: 1, eventsDeleted: 3 });
     expect(await count('contact_messages')).toBe(1);
     expect(await count('events')).toBe(1);
@@ -142,7 +140,7 @@ describe('erasure', () => {
     await visit(target, browser);
     await visit(crypto.randomUUID(), browser);
     await visit(crypto.randomUUID(), crypto.randomUUID());
-    expect(await erasures((e) => e.erase(query(target), 'team@essorsystems.com'))).toMatchObject({
+    expect(await erasures((e) => e.erase(query(target)))).toMatchObject({
       eventsDeleted: 2,
     });
     expect(await count('events')).toBe(1);
@@ -152,11 +150,9 @@ describe('erasure', () => {
     const { count, message, erasures } = setup();
     const stored = await message();
     await message();
-    expect(await erasures((e) => e.erase(query(stored.id), 'team@essorsystems.com'))).toMatchObject(
-      {
-        messagesDeleted: 1,
-      },
-    );
+    expect(await erasures((e) => e.erase(query(stored.id)))).toMatchObject({
+      messagesDeleted: 1,
+    });
     expect(await count('contact_messages')).toBe(1);
   });
 });

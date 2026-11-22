@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/solid-router';
-import { readContactPost } from '~/shared/contact';
+import { CONTACT_ERRORS, readContactPost, redirectOf } from '~/shared/contact';
 import { submitContact } from '~/server/contact.server';
 import { readLimitedText } from '~/server/http.server';
 import { runServer } from '~/server/runtime.server';
@@ -17,20 +17,18 @@ export const Route = createFileRoute('/api/contact')({
     handlers: {
       POST: async ({ request }) => {
         const body = await readLimitedText(request, MAX_BODY_BYTES).catch(() => null);
-        const state =
+        const outcome =
           body === null
-            ? ({ kind: 'error', status: 400 } as const)
+            ? CONTACT_ERRORS.invalid
             : await runServer(
                 submitContact({
                   post: readContactPost(new URLSearchParams(body)),
                   ...visitorContext(),
                 }),
               );
-        const outcome =
-          state.kind === 'success' ? 'sent' : state.status === 503 ? 'unavailable' : 'invalid';
         return new Response(null, {
           status: 303,
-          headers: { Location: `/?contact=${outcome}#contact` },
+          headers: { Location: `/?contact=${redirectOf(outcome)}#contact` },
         });
       },
     },

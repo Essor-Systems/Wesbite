@@ -1,6 +1,15 @@
 import { describe, expect, mock, test } from 'bun:test';
 import { SqlClient } from 'effect/sql';
-import { CONTACT_ERRORS, emptyContactFields, readContactPost } from '~/shared/contact';
+import {
+  CONTACT_ERRORS,
+  CONTACT_FAILURES,
+  emptyContactFields,
+  outcomeOfRedirect,
+  parseContactRedirect,
+  readContactPost,
+  redirectOf,
+  type ContactOutcome,
+} from '~/shared/contact';
 import type { Variant } from '~/shared/experiment';
 import { submitContact } from '~/server/contact.server';
 import { Database } from '~/server/db.server';
@@ -93,10 +102,7 @@ describe('contact submissions', () => {
 
   test('rejects invalid email addresses without storing', async () => {
     const { submit, messages } = setup();
-    expect(await submit({ ...valid, email: 'invalid' })).toMatchObject({
-      kind: 'error',
-      status: 400,
-    });
+    expect(await submit({ ...valid, email: 'invalid' })).toEqual(CONTACT_ERRORS.invalid);
     expect(await messages()).toHaveLength(0);
   });
 
@@ -129,10 +135,7 @@ describe('contact submissions', () => {
   test('rejects missing or unsupported phone countries without storing', async () => {
     const { submit, messages } = setup();
     for (const phoneCountry of ['', 'ZZ', 'France', '+33']) {
-      expect(await submit({ ...valid, phoneCountry })).toMatchObject({
-        kind: 'error',
-        status: 400,
-      });
+      expect(await submit({ ...valid, phoneCountry })).toEqual(CONTACT_ERRORS.invalid);
     }
     expect(await messages()).toHaveLength(0);
   });
@@ -140,26 +143,23 @@ describe('contact submissions', () => {
   test('rejects missing and invalid callback numbers without storing', async () => {
     const { submit, messages } = setup();
     for (const phone of ['', '123', 'appelez-moi', '1234567890123456', '06\r\n12 34 56 78']) {
-      expect(await submit({ ...valid, phone })).toMatchObject({ kind: 'error', status: 400 });
+      expect(await submit({ ...valid, phone })).toEqual(CONTACT_ERRORS.invalid);
     }
     expect(await messages()).toHaveLength(0);
   });
 
   test('rejects the honeypot without storing', async () => {
     const { submit, messages } = setup();
-    expect(await submit({ ...valid, website: 'spam' })).toMatchObject({
-      kind: 'error',
-      status: 400,
-    });
+    expect(await submit({ ...valid, website: 'spam' })).toEqual(CONTACT_ERRORS.invalid);
     expect(await messages()).toHaveLength(0);
   });
 
   test('rejects oversized messages and invalid submission identifiers', async () => {
     const { submit, messages } = setup();
-    expect(await submit({ ...valid, message: 'a'.repeat(5001) })).toMatchObject({ status: 400 });
-    expect(await submit({ ...valid, submissionId: 'bad\r\nheader' })).toMatchObject({
-      status: 400,
-    });
+    expect(await submit({ ...valid, message: 'a'.repeat(5001) })).toEqual(CONTACT_ERRORS.invalid);
+    expect(await submit({ ...valid, submissionId: 'bad\r\nheader' })).toEqual(
+      CONTACT_ERRORS.invalid,
+    );
     expect(await messages()).toHaveLength(0);
   });
 
@@ -167,5 +167,41 @@ describe('contact submissions', () => {
     const { submit, run } = setup();
     await run(SqlClient.SqlClient.use((sql) => sql`DROP TABLE contact_messages`));
     expect(await submit()).toEqual(CONTACT_ERRORS.unavailable);
+  });
+});
+
+describe('redirect after a post without JavaScript', () => {
+  const outcomes: ContactOutcome[] = [{ kind: 'success' }, ...Object.values(CONTACT_ERRORS)];
+
+  test('every outcome survives the round trip through the address', () => {
+    for (const outcome of outcomes) {
+      expect(outcomeOfRedirect(parseContactRedirect(redirectOf(outcome))!)).toEqual(outcome);
+    }
+  });
+
+  test('keeps the values the site has always redirected with', () => {
+    expect(redirectOf({ kind: 'success' })).toBe('sent');
+    expect(redirectOf(CONTACT_ERRORS.invalid)).toBe('invalid');
+    expect(redirectOf(CONTACT_ERRORS.unavailable)).toBe('unavailable');
+  });
+
+  test('ignores anything else, including names that exist on every object', () => {
+    for (const value of [
+      '',
+      'success',
+      'toString',
+      '__proto__',
+      'constructor',
+      7,
+      null,
+      undefined,
+    ]) {
+      expect(parseContactRedirect(value)).toBeUndefined();
+    }
+  });
+
+  test('keeps the HTTP statuses recorded in the A/B log', () => {
+    expect(CONTACT_FAILURES.invalid.status).toBe(400);
+    expect(CONTACT_FAILURES.unavailable.status).toBe(503);
   });
 });

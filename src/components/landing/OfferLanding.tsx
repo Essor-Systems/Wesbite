@@ -1,9 +1,9 @@
 import * as stylex from '@stylexjs/stylex';
 import { For } from 'solid-js';
-import type { ContactFields, ContactState } from '~/shared/contact';
 import { base } from '~/styles/base.stylex';
 import { offer } from '~/styles/offer.stylex';
 import { ContactForm } from '../ContactForm';
+import type { LandingProps } from './props';
 
 const objections = [
   {
@@ -24,11 +24,7 @@ const objections = [
 ];
 
 /** Version B: a conversion-focused page with the headline, a proof image, the form, and three objections. */
-export function OfferLanding(props: {
-  state: ContactState;
-  fields: ContactFields;
-  visitId: string;
-}) {
+export function OfferLanding(props: LandingProps) {
   return (
     <div {...stylex.attrs(base.element, offer.page)}>
       <section {...stylex.attrs(base.element, offer.hero)} aria-labelledby="hero-title">

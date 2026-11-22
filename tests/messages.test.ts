@@ -7,13 +7,16 @@ import {
   MESSAGE_RETENTION_MS,
   MESSAGES_ADMIN_URL,
   NOTIFY_WINDOW_MS,
+  notificationOf,
   STALE_SENDING_MS,
   type NewMessage,
+  type NotifyStatus,
 } from '~/shared/messages';
 import { CONTACT_INBOX } from '~/shared/site';
 import { Database } from '~/server/db.server';
 import { contactMessages } from '~/server/db/schema';
 import type { OutgoingEmail } from '~/server/mailer.server';
+import type { AdminSession } from '~/server/access.server';
 import { Messages } from '~/server/messages.server';
 import { testApp } from './support/database';
 
@@ -51,8 +54,9 @@ function setup(options: { send?: ReturnType<typeof binding> | null } = {}) {
     );
   const exec = (statement: string) =>
     app.run(SqlClient.SqlClient.use((sql) => sql.unsafe(statement)));
-  const messages = <A, E>(use: (service: Messages['Service']) => Effect.Effect<A, E>) =>
-    app.run(Messages.use(use));
+  const messages = <A, E>(
+    use: (service: Messages['Service']) => Effect.Effect<A, E, AdminSession>,
+  ) => app.run(Messages.use(use));
   return { send, row, exec, messages, run: app.run };
 }
 
@@ -159,6 +163,22 @@ describe('team notifications', () => {
     expect(await row(stored.id)).toMatchObject({ notifyStatus: 'sent', notifyAttempts: 2 });
   });
 
+  test('a send that outlived its claim does not overwrite the attempt that replaced it', async () => {
+    const stored = newMessage();
+    let takeOver: () => Promise<unknown> = async () => {};
+    const { row, exec, messages } = setup({
+      send: binding(async () => {
+        await takeOver();
+        return { messageId: 'm1' };
+      }),
+    });
+    takeOver = () =>
+      exec(`UPDATE contact_messages SET notify_attempts = 2 WHERE id = '${stored.id}'`);
+    await messages((m) => m.save(stored));
+    expect(await messages((m) => m.notify(stored.id))).toBe('sent');
+    expect(await row(stored.id)).toMatchObject({ notifyStatus: 'sending', notifyAttempts: 2 });
+  });
+
   test('does not notify about old messages', async () => {
     const { send, exec, messages } = setup();
     const stored = newMessage();
@@ -176,8 +196,8 @@ describe('message inbox', () => {
   test('stores a message once per submission ID', async () => {
     const { messages } = setup();
     const stored = newMessage();
-    expect(await messages((m) => m.save(stored))).toBe(true);
-    expect(await messages((m) => m.save(stored))).toBe(false);
+    expect(await messages((m) => m.save(stored))).toBe('stored');
+    expect(await messages((m) => m.save(stored))).toBe('duplicate');
     expect((await messages((m) => m.list())).total).toBe(1);
   });
 
@@ -208,5 +228,53 @@ describe('message inbox', () => {
     await messages((m) => m.purgeExpired);
     expect(await row(expired.id)).toBeUndefined();
     expect(await row(kept.id)).toBeDefined();
+  });
+});
+
+describe('notification lifecycle', () => {
+  const columns = (
+    notifyStatus: NotifyStatus,
+    notifyAttempts: number,
+    notifyError: string | null,
+  ) => ({
+    notifyStatus,
+    notifyAttempts,
+    notifyError,
+  });
+
+  test('reads each stored status as one state with only the facts that state has', () => {
+    expect(notificationOf(columns('pending', 0, null))).toEqual({ status: 'pending' });
+    expect(notificationOf(columns('sending', 1, null))).toEqual({ status: 'sending' });
+    expect(notificationOf(columns('sent', 1, null))).toEqual({ status: 'sent' });
+    expect(notificationOf(columns('failed', 1, 'E_RATE_LIMIT'))).toEqual({
+      status: 'retrying',
+      error: 'E_RATE_LIMIT',
+    });
+    expect(notificationOf(columns('failed', MAX_NOTIFY_ATTEMPTS, 'TIMEOUT'))).toEqual({
+      status: 'abandoned',
+      error: 'TIMEOUT',
+    });
+  });
+
+  test('a failure always has an error, even for a row written without one', () => {
+    expect(notificationOf(columns('failed', 1, null))).toEqual({
+      status: 'retrying',
+      error: 'erreur',
+    });
+  });
+
+  test('the inbox lists the state of each message', async () => {
+    const failing = binding(() => Promise.reject(new Error('down')));
+    const { messages } = setup({ send: failing });
+    const stored = newMessage();
+    await messages((m) => m.save(stored));
+    expect((await messages((m) => m.list())).messages[0]?.notification).toEqual({
+      status: 'pending',
+    });
+    await messages((m) => m.notify(stored.id));
+    expect((await messages((m) => m.list())).messages[0]?.notification).toEqual({
+      status: 'retrying',
+      error: 'SEND_FAILED',
+    });
   });
 });

@@ -25,33 +25,34 @@ export function errorCode(error: unknown) {
   return /^[A-Z0-9_]{1,60}$/.test(code) ? code : 'SEND_FAILED';
 }
 
+/** Notifications are either off, or on with everything needed to send: never half-configured. */
+export type MailerState =
+  | { readonly enabled: false }
+  | {
+      readonly enabled: true;
+      /** The configured sender address. */
+      readonly sender: string;
+      send(email: OutgoingEmail): Effect.Effect<void, MailerError>;
+    };
+
 /**
  * Notifies the team by email. Both the binding and the sender address are needed; without them
- * `enabled` is false and messages wait in the database, listed in /admin/messages.
+ * the mailer is disabled and messages wait in the database, listed in /admin/messages.
  */
-export class Mailer extends Context.Service<
-  Mailer,
-  {
-    readonly enabled: boolean;
-    /** The configured sender address, when notifications are on. */
-    readonly sender: string | undefined;
-    send(email: OutgoingEmail): Effect.Effect<void, MailerError>;
-  }
->()('essor/Mailer') {
+export class Mailer extends Context.Service<Mailer, MailerState>()('essor/Mailer') {
   static readonly layer = (binding: EmailBinding | undefined, sender: string | undefined) =>
     Layer.succeed(
       Mailer,
-      Mailer.of({
-        enabled: Boolean(binding && sender),
-        sender,
-        send: (email) =>
-          Effect.tryPromise({
-            try: async () => {
-              if (!binding) throw new Error('No email binding');
-              await binding.send(email);
-            },
-            catch: (error) => new MailerError({ code: errorCode(error) }),
-          }),
-      }),
+      binding && sender
+        ? Mailer.of({
+            enabled: true,
+            sender,
+            send: (email) =>
+              Effect.tryPromise({
+                try: () => binding.send(email),
+                catch: (error) => new MailerError({ code: errorCode(error) }),
+              }).pipe(Effect.asVoid),
+          })
+        : Mailer.of({ enabled: false }),
     );
 }

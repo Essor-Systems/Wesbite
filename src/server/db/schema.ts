@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import type { EventType } from '~/shared/analytics';
 import type { Variant } from '~/shared/experiment';
 
 export type NotifyStatus = 'pending' | 'sending' | 'sent' | 'failed';
@@ -15,7 +16,7 @@ export const events = sqliteTable(
     visitId: text('visit_id').notNull(),
     visitorId: text('visitor_id'),
     variant: text('variant').$type<Variant>().notNull(),
-    type: text('type').notNull(),
+    type: text('type').$type<EventType>().notNull(),
     target: text('target'),
     value: integer('value'),
     /** Milliseconds since the epoch. */

@@ -1,13 +1,26 @@
 import { createFileRoute } from '@tanstack/solid-router';
-import { Site } from '~/components/Site';
+import { Dynamic } from '@solidjs/web';
+import { Site, type SiteFrame } from '~/components/Site';
 import { Tracker } from '~/components/Tracker';
 import { OfferLanding } from '~/components/landing/OfferLanding';
+import type { LandingProps } from '~/components/landing/props';
 import { VideoLanding } from '~/components/landing/VideoLanding';
 import { startVisit } from '~/functions/landing.functions';
 import { seo } from '~/lib/seo';
-import { CONTACT_ERRORS, type ContactState } from '~/shared/contact';
+import {
+  outcomeOfRedirect,
+  parseContactRedirect,
+  type ContactRedirect,
+  type InitialContactState,
+} from '~/shared/contact';
 import type { Variant } from '~/shared/experiment';
-import { Show } from 'solid-js';
+import type { Component } from 'solid-js';
+
+/** Each version of the page, with how it is framed. A new variant must be added here to compile. */
+const pages: Record<Variant, { frame: SiteFrame; Page: Component<LandingProps> }> = {
+  video: { frame: 'overlay', Page: VideoLanding },
+  offer: { frame: 'bare', Page: OfferLanding },
+};
 
 const meta: Record<Variant, { title: string; description: string }> = {
   video: {
@@ -30,21 +43,15 @@ const meta: Record<Variant, { title: string; description: string }> = {
 const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
 function validateSearch(search: Record<string, unknown>) {
   const variant = text(search['variant']);
-  const contact = text(search['contact']);
+  const contact = parseContactRedirect(search['contact']);
   return {
     ...(variant === undefined ? {} : { variant }),
     ...(contact === undefined ? {} : { contact }),
   };
 }
 
-const contactState = (outcome: string | undefined): ContactState =>
-  outcome === 'sent'
-    ? { kind: 'success' }
-    : outcome === 'invalid'
-      ? CONTACT_ERRORS.invalid
-      : outcome === 'unavailable'
-        ? CONTACT_ERRORS.unavailable
-        : { kind: 'idle' };
+const contactState = (contact: ContactRedirect | undefined): InitialContactState =>
+  contact === undefined ? { kind: 'idle' } : outcomeOfRedirect(contact);
 
 export const Route = createFileRoute('/')({
   validateSearch,
@@ -61,15 +68,13 @@ function Home() {
   const search = Route.useSearch();
   const state = () => contactState(search().contact);
   return (
-    <Site landing={visit().variant === 'video'} nav={visit().variant === 'video'}>
-      <Show
-        when={visit().variant === 'video'}
-        fallback={
-          <OfferLanding state={state()} fields={visit().fields} visitId={visit().visitId} />
-        }
-      >
-        <VideoLanding state={state()} fields={visit().fields} visitId={visit().visitId} />
-      </Show>
+    <Site frame={pages[visit().variant].frame}>
+      <Dynamic
+        component={pages[visit().variant].Page}
+        state={state()}
+        fields={visit().fields}
+        visitId={visit().visitId}
+      />
       <Tracker visitId={visit().visitId} variant={visit().variant} />
     </Site>
   );

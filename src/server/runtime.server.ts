@@ -1,6 +1,6 @@
 import { env, waitUntil } from 'cloudflare:workers';
-import { Layer, ManagedRuntime, type Effect } from 'effect';
-import { AdminAccess } from './access.server';
+import { Effect, Layer, ManagedRuntime } from 'effect';
+import { AdminAccess, AdminSession, type VerifiedAdmin } from './access.server';
 import { Analytics } from './analytics.server';
 import { Background } from './background.server';
 import { Database } from './db.server';
@@ -31,7 +31,18 @@ const runtime = ManagedRuntime.make(AppLayer);
 
 export type AppServices = Layer.Success<typeof AppLayer>;
 
-/** Runs a program against the Worker's bindings. */
+/**
+ * Runs a public program against the Worker's bindings. Programs that read or change admin data
+ * need `AdminSession`, which only `runAsAdmin` provides, so they do not compile here.
+ */
 export function runServer<A, E>(program: Effect.Effect<A, E, AppServices>): Promise<A> {
   return runtime.runPromise(program);
+}
+
+/** Runs a program on behalf of a verified admin, who comes from the `requireAdmin` middleware. */
+export function runAsAdmin<A, E>(
+  admin: VerifiedAdmin,
+  program: Effect.Effect<A, E, AppServices | AdminSession>,
+): Promise<A> {
+  return runtime.runPromise(Effect.provideService(program, AdminSession, admin));
 }

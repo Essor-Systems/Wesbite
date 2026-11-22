@@ -5,7 +5,13 @@ import * as stylex from '@stylexjs/stylex';
 import { createSignal, For, merge, Show } from 'solid-js';
 import { phoneCountries } from '~/lib/countries';
 import { sendContact } from '~/functions/contact.functions';
-import { CONTACT_ERRORS, type ContactFields, type ContactState } from '~/shared/contact';
+import {
+  CONTACT_ERRORS,
+  CONTACT_FAILURES,
+  type ContactFields,
+  type ContactFormState,
+  type InitialContactState,
+} from '~/shared/contact';
 import { base } from '~/styles/base.stylex';
 import { offer } from '~/styles/offer.stylex';
 import { s } from '~/styles/site.stylex';
@@ -18,7 +24,7 @@ import { Icon } from './Icon';
  */
 export function ContactForm(props: {
   /** The outcome of a post made without JavaScript, shown when the page reloads. */
-  initial: ContactState;
+  initial: InitialContactState;
   fields: ContactFields;
   visitId: string;
   title?: string;
@@ -36,20 +42,15 @@ export function ContactForm(props: {
     props,
   );
   const send = useServerFn(sendContact);
-  const [state, setState] = createSignal<ContactState>(() => props.initial);
-  const [sending, setSending] = createSignal(false);
+  const [state, setState] = createSignal<ContactFormState>(() => props.initial);
 
   const submit = async (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     event.preventDefault();
-    if (sending()) return;
-    setSending(true);
-    try {
-      setState(await send({ data: new FormData(event.currentTarget) }));
-    } catch {
-      setState(CONTACT_ERRORS.unavailable);
-    } finally {
-      setSending(false);
-    }
+    if (state().kind === 'sending') return;
+    const form = new FormData(event.currentTarget);
+    setState({ kind: 'sending' });
+    // Every path ends in an outcome, so the form never stays in `sending`.
+    setState(await send({ data: form }).catch(() => CONTACT_ERRORS.unavailable));
   };
 
   return (
@@ -84,10 +85,10 @@ export function ContactForm(props: {
             {options.title}
           </h2>
           <p {...stylex.attrs(base.element, base.text, s.formIntro)}>{options.intro}</p>
-          <Show when={errorOf(state())}>
-            {(error) => (
+          <Show when={failureOf(state())}>
+            {(failure) => (
               <p role="alert" {...stylex.attrs(base.element, base.text, s.message)}>
-                {error().message}
+                {CONTACT_FAILURES[failure()].message}
               </p>
             )}
           </Show>
@@ -222,7 +223,7 @@ export function ContactForm(props: {
             </label>
             <button
               type="submit"
-              disabled={sending()}
+              disabled={state().kind === 'sending'}
               {...stylex.attrs(base.element, base.control, base.button, s.button, s.fullButton)}
             >
               {options.submitLabel} <Icon of={ArrowRight} size={17} />
@@ -240,4 +241,4 @@ export function ContactForm(props: {
   );
 }
 
-const errorOf = (state: ContactState) => (state.kind === 'error' ? state : undefined);
+const failureOf = (state: ContactFormState) => (state.kind === 'error' ? state.reason : undefined);

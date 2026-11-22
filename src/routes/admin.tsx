@@ -21,7 +21,7 @@ export const Route = createFileRoute('/admin')({
   head: () =>
     seo({ title: 'Administration — Essor Systems', description: ADMIN_DESCRIPTION, noindex: true }),
   component: () => (
-    <Site nav={false}>
+    <Site frame="bare">
       <div {...stylex.attrs(base.element, admin.shell)}>
         <Loading>
           <Outlet />

@@ -20,7 +20,7 @@ import { messagesQuery } from '~/queries/admin';
 import { ERASURE_PATH } from '~/shared/admin';
 import { VARIANT_LABELS } from '~/shared/experiment';
 import { count, dateTimeFull } from '~/shared/format';
-import { MAX_NOTIFY_ATTEMPTS, type StoredMessage } from '~/shared/messages';
+import type { Notification, StoredMessage } from '~/shared/messages';
 import { admin, inbox } from '~/styles/admin.stylex';
 import { base } from '~/styles/base.stylex';
 import { s } from '~/styles/site.stylex';
@@ -40,29 +40,36 @@ const displayPhone = (phone: string) => parsePhoneNumber(phone)?.formatInternati
 const replyLink = (message: StoredMessage) =>
   `mailto:${message.email}?subject=${encodeURIComponent('Votre demande auprès d’Essor Systems')}`;
 
-interface Notification {
+interface Badge {
   icon: LucideIcon;
   label: string;
   problem: boolean;
 }
 
-function notification(message: StoredMessage, notifying: boolean): Notification | undefined {
-  switch (message.notifyStatus) {
+/** One badge per lifecycle state. Waiting states show nothing when notifications are off. */
+function badge(notification: Notification, notifying: boolean): Badge | undefined {
+  switch (notification.status) {
     case 'sent':
       return { icon: MailCheck, label: 'Notifié par courriel', problem: false };
-    case 'failed':
+    case 'abandoned':
       return {
         icon: MailExclamationPoint,
-        label:
-          message.notifyAttempts >= MAX_NOTIFY_ATTEMPTS
-            ? `Courriel non envoyé (${message.notifyError ?? 'erreur'})`
-            : `Courriel en échec, nouvel essai prévu (${message.notifyError ?? 'erreur'})`,
+        label: `Courriel non envoyé (${notification.error})`,
         problem: true,
       };
-    default:
+    case 'retrying':
+      return {
+        icon: MailExclamationPoint,
+        label: `Courriel en échec, nouvel essai prévu (${notification.error})`,
+        problem: true,
+      };
+    case 'pending':
+    case 'sending':
       return notifying
         ? { icon: MailClock, label: 'Courriel en cours d’envoi', problem: false }
         : undefined;
+    default:
+      return notification satisfies never;
   }
 }
 
@@ -118,7 +125,7 @@ function Messages() {
 }
 
 function MessageCard(props: { message: StoredMessage; notifying: boolean }) {
-  const status = () => notification(props.message, props.notifying);
+  const status = () => badge(props.message.notification, props.notifying);
   return (
     <article
       {...stylex.attrs(base.element, inbox.card)}
