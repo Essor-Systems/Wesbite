@@ -93,6 +93,71 @@ describe('Cloudflare Access verification', () => {
   });
 });
 
+describe('Cloudflare account member sign-in', () => {
+  const MEMBER_IDP = 'members-idp-id';
+  const member = (identity: (token: string) => Promise<unknown>) =>
+    ({ ...config, memberIdp: MEMBER_IDP, identity }) satisfies AccessConfig;
+  const check = (jwt: string, withConfig: AccessConfig) =>
+    Effect.runPromise(verifyAccessToken(jwt, withConfig));
+
+  test('accepts any address that signed in with the members-only login', async () => {
+    const jwt = await token({ email: 'Founder@Gmail.com' });
+    const result = await check(
+      jwt,
+      member(async (received) => {
+        expect(received).toBe(jwt);
+        return { email: 'founder@gmail.com', idp: { id: MEMBER_IDP, type: 'cloudflare' } };
+      }),
+    );
+    expect(Option.getOrNull(result)).toEqual({ email: 'founder@gmail.com' });
+  });
+
+  test('rejects other login methods, mismatched identities, and failed lookups', async () => {
+    const cases: Array<[string, () => Promise<unknown>]> = [
+      ['otp@gmail.com', async () => ({ email: 'otp@gmail.com', idp: { id: 'otp-idp' } })],
+      ['swap@gmail.com', async () => ({ email: 'other@gmail.com', idp: { id: MEMBER_IDP } })],
+      ['broken@gmail.com', async () => ({ email: 'broken@gmail.com' })],
+      ['down@gmail.com', () => Promise.reject(new Error('Access unavailable'))],
+    ];
+    for (const [email, identity] of cases) {
+      expect(Option.isNone(await check(await token({ email }), member(identity)))).toBe(true);
+    }
+  });
+
+  test('does not look up identities when the member login is not configured', async () => {
+    let lookups = 0;
+    const identity = async () => {
+      lookups++;
+      return { email: 'nobody@gmail.com', idp: { id: MEMBER_IDP } };
+    };
+    const jwt = await token({ email: 'nobody@gmail.com' });
+    expect(Option.isNone(await check(jwt, { ...config, identity }))).toBe(true);
+    expect(lookups).toBe(0);
+  });
+
+  test('looks up each token once, but still verifies its signature every time', async () => {
+    let lookups = 0;
+    const withLookups = member(async () => {
+      lookups++;
+      return { email: 'cached@gmail.com', idp: { id: MEMBER_IDP } };
+    });
+    const jwt = await token({ email: 'cached@gmail.com' });
+    expect(Option.isSome(await check(jwt, withLookups))).toBe(true);
+    expect(Option.isSome(await check(jwt, withLookups))).toBe(true);
+    expect(lookups).toBe(1);
+    const forged = await token({ email: 'cached@gmail.com' }, { key: stranger.privateKey });
+    expect(Option.isNone(await check(forged, withLookups))).toBe(true);
+  });
+
+  test('skips the lookup for @essorsystems.com addresses', async () => {
+    const result = await check(
+      await token({ email: 'team@essorsystems.com' }),
+      member(() => Promise.reject(new Error('should not be called'))),
+    );
+    expect(Option.isSome(result)).toBe(true);
+  });
+});
+
 describe('admin sign-in page state', () => {
   const site = new URL('https://essorsystems.com');
   const request = (url: string, headers: Record<string, string> = {}) =>

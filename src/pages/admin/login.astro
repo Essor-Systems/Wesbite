@@ -29,7 +29,7 @@ const dev = import.meta.env.DEV;
   <div {...stylex.attrs(base.element, admin.authCard)}>
     <h1 {...stylex.attrs(base.element, base.text, admin.title)}>Administration</h1>
     <p {...stylex.attrs(base.element, base.text, admin.authText)}>
-      Réservé aux adresses @{ADMIN_DOMAIN}.
+      Réservé à l’équipe : adresses @{ADMIN_DOMAIN} ou membres du compte Cloudflare d’Essor Systems.
     </p>
 
     {state === 'unverified' ? (
