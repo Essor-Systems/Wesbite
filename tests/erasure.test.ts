@@ -1,30 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 import { Effect } from 'effect';
-import { SqlClient } from 'effect/sql/SqlClient';
-import { recordServerEvent } from '../src/lib/analytics';
-import {
-  erasePersonData,
-  findPersonData,
-  loadErasures,
-  parsePersonQuery,
-  type PersonQuery,
-} from '../src/lib/erasure';
-import { saveMessage, type NewMessage } from '../src/lib/messages';
-import { runWith, testDatabase } from './support/database';
+import type { NewMessage } from '~/shared/messages';
+import type { AdminSession } from '~/server/access.server';
+import { Analytics } from '~/server/analytics.server';
+import { Erasures, parsePersonQuery, type PersonQuery } from '~/server/erasure.server';
+import { Messages } from '~/server/messages.server';
+import { countRows, testApp } from './support/database';
 
 function setup() {
-  const database = testDatabase();
-  const run = <A, E>(program: Effect.Effect<A, E, SqlClient>) => runWith(database, program);
-  const count = (table: string) =>
-    run(
-      Effect.gen(function* () {
-        const sql = yield* SqlClient;
-        const [row] = yield* sql.unsafe<{ count: number }>(
-          `SELECT COUNT(*) AS count FROM ${table}`,
-        );
-        return row?.count ?? 0;
-      }),
-    );
+  const app = testApp();
+  const { run } = app;
+  const count = (table: string) => run(countRows(table));
   const message = async (overrides: Partial<NewMessage> = {}) => {
     const stored: NewMessage = {
       id: crypto.randomUUID(),
@@ -37,18 +23,29 @@ function setup() {
       visitId: null,
       ...overrides,
     };
-    await run(saveMessage(stored));
+    await run(Messages.use((messages) => messages.save(stored)));
     return stored;
   };
   const visit = (visitId: string, visitorId: string | null, events = 1) =>
     run(
-      Effect.forEach(
-        Array.from({ length: events }),
-        () => recordServerEvent({ visitId, visitorId, variant: 'video', type: 'form_error' }),
-        { discard: true },
+      Analytics.use((analytics) =>
+        Effect.forEach(
+          Array.from({ length: events }),
+          () =>
+            analytics.recordServerEvent({
+              visitId,
+              visitorId,
+              variant: 'video',
+              type: 'form_error',
+            }),
+          { discard: true },
+        ),
       ),
     );
-  return { run, count, message, visit };
+  const erasures = <A, E>(
+    use: (service: Erasures['Service']) => Effect.Effect<A, E, AdminSession>,
+  ) => run(Erasures.use(use));
+  return { count, message, visit, erasures };
 }
 
 const query = (input: string) => parsePersonQuery(input) as PersonQuery;
@@ -74,7 +71,7 @@ describe('erasure queries', () => {
 
 describe('erasure', () => {
   test('finds every message from an address, whatever its case, and the linked browsing', async () => {
-    const { run, message, visit } = setup();
+    const { message, visit, erasures } = setup();
     const browser = crypto.randomUUID();
     const formVisit = crypto.randomUUID();
     const laterVisit = crypto.randomUUID();
@@ -84,14 +81,14 @@ describe('erasure', () => {
     await visit(formVisit, browser, 3);
     await visit(laterVisit, browser, 2);
     await visit(crypto.randomUUID(), crypto.randomUUID(), 4);
-    const found = await run(findPersonData(query('camille@example.com')));
+    const found = await erasures((e) => e.find(query('camille@example.com')));
     expect(found.messages).toHaveLength(2);
     expect(found.browsers).toBe(1);
     expect(found.events).toBe(5);
   });
 
   test('deletes the person’s data and nobody else’s, and logs it without their details', async () => {
-    const { run, count, message, visit } = setup();
+    const { count, message, visit, erasures } = setup();
     const browser = crypto.randomUUID();
     const formVisit = crypto.randomUUID();
     await message({ visitId: formVisit });
@@ -100,30 +97,29 @@ describe('erasure', () => {
     await visit(crypto.randomUUID(), browser, 2);
     await visit(crypto.randomUUID(), crypto.randomUUID(), 4);
 
-    const erasure = await run(
-      erasePersonData(query('camille@example.com'), 'team@essorsystems.com'),
-    );
-    expect(erasure).toMatchObject({ messages_deleted: 1, events_deleted: 5 });
+    const erasure = await erasures((e) => e.erase(query('camille@example.com')));
+    expect(erasure).toMatchObject({ messagesDeleted: 1, eventsDeleted: 5 });
     expect(await count('contact_messages')).toBe(1);
     expect(await count('events')).toBe(4);
-    expect((await run(findPersonData(query(other.email)))).messages).toHaveLength(1);
+    expect((await erasures((e) => e.find(query(other.email)))).messages).toHaveLength(1);
 
-    const [logged] = await run(loadErasures());
-    expect(logged).toMatchObject({ admin: 'team@essorsystems.com', messages_deleted: 1 });
+    const [logged] = await erasures((e) => e.history());
+    expect(logged).toMatchObject({ admin: 'team@essorsystems.com', messagesDeleted: 1 });
     expect(JSON.stringify(logged)).not.toContain('camille');
+    expect(logged).toEqual(erasure);
 
-    const again = await run(erasePersonData(query('camille@example.com'), 'team@essorsystems.com'));
-    expect(again).toMatchObject({ messages_deleted: 0, events_deleted: 0 });
+    const again = await erasures((e) => e.erase(query('camille@example.com')));
+    expect(again).toMatchObject({ messagesDeleted: 0, eventsDeleted: 0 });
   });
 
   test('finds data by phone number', async () => {
-    const { run, message } = setup();
+    const { message, erasures } = setup();
     await message();
-    expect((await run(findPersonData(query('06 12 34 56 78')))).messages).toHaveLength(1);
+    expect((await erasures((e) => e.find(query('06 12 34 56 78')))).messages).toHaveLength(1);
   });
 
   test('erases a browser’s measurement and the messages sent from it', async () => {
-    const { run, count, message, visit } = setup();
+    const { count, message, visit, erasures } = setup();
     const browser = crypto.randomUUID();
     const formVisit = crypto.randomUUID();
     await message({ visitId: formVisit });
@@ -131,31 +127,31 @@ describe('erasure', () => {
     await visit(formVisit, browser, 2);
     await visit(crypto.randomUUID(), browser);
     await visit(crypto.randomUUID(), null);
-    const erasure = await run(erasePersonData(query(browser), 'team@essorsystems.com'));
-    expect(erasure).toMatchObject({ messages_deleted: 1, events_deleted: 3 });
+    const erasure = await erasures((e) => e.erase(query(browser)));
+    expect(erasure).toMatchObject({ messagesDeleted: 1, eventsDeleted: 3 });
     expect(await count('contact_messages')).toBe(1);
     expect(await count('events')).toBe(1);
   });
 
   test('erases one visit, with the rest of its browser’s measurement', async () => {
-    const { run, count, visit } = setup();
+    const { count, visit, erasures } = setup();
     const browser = crypto.randomUUID();
     const target = crypto.randomUUID();
     await visit(target, browser);
     await visit(crypto.randomUUID(), browser);
     await visit(crypto.randomUUID(), crypto.randomUUID());
-    expect(await run(erasePersonData(query(target), 'team@essorsystems.com'))).toMatchObject({
-      events_deleted: 2,
+    expect(await erasures((e) => e.erase(query(target)))).toMatchObject({
+      eventsDeleted: 2,
     });
     expect(await count('events')).toBe(1);
   });
 
   test('erases a single message by its identifier', async () => {
-    const { run, count, message } = setup();
+    const { count, message, erasures } = setup();
     const stored = await message();
     await message();
-    expect(await run(erasePersonData(query(stored.id), 'team@essorsystems.com'))).toMatchObject({
-      messages_deleted: 1,
+    expect(await erasures((e) => e.erase(query(stored.id)))).toMatchObject({
+      messagesDeleted: 1,
     });
     expect(await count('contact_messages')).toBe(1);
   });

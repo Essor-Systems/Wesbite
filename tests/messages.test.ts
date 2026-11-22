@@ -1,26 +1,28 @@
 import { describe, expect, mock, test } from 'bun:test';
 import { Effect } from 'effect';
-import { SqlClient } from 'effect/sql/SqlClient';
+import { eq } from 'drizzle-orm';
+import { SqlClient } from 'effect/sql';
 import {
-  CONTACT_INBOX,
-  loadMessages,
   MAX_NOTIFY_ATTEMPTS,
   MESSAGE_RETENTION_MS,
   MESSAGES_ADMIN_URL,
-  notifyMessage,
-  notifyPendingMessages,
   NOTIFY_WINDOW_MS,
-  purgeExpiredMessages,
-  saveMessage,
+  notificationOf,
   STALE_SENDING_MS,
-  type Mailer,
   type NewMessage,
-} from '../src/lib/messages';
-import { runWith, testDatabase } from './support/database';
+  type NotifyStatus,
+} from '~/shared/messages';
+import { CONTACT_INBOX } from '~/shared/site';
+import { Database } from '~/server/db.server';
+import { contactMessages } from '~/server/db/schema';
+import type { OutgoingEmail } from '~/server/mailer.server';
+import type { AdminSession } from '~/server/access.server';
+import { Messages } from '~/server/messages.server';
+import { testApp } from './support/database';
 
-const FROM = 'site@essorsystems.com';
+const SENDER = 'site@essorsystems.com';
 
-function message(overrides: Partial<NewMessage> = {}): NewMessage {
+function newMessage(overrides: Partial<NewMessage> = {}): NewMessage {
   return {
     id: crypto.randomUUID(),
     name: 'Camille Dupont',
@@ -34,58 +36,50 @@ function message(overrides: Partial<NewMessage> = {}): NewMessage {
   };
 }
 
-function mailer(outcome: () => Promise<{ messageId: string }> = async () => ({ messageId: 'm1' })) {
-  const send = mock<Mailer['send']>(outcome);
-  return { send } satisfies Mailer;
-}
+/** A fake Cloudflare email binding. */
+const binding = (outcome: () => Promise<unknown> = async () => ({ messageId: 'm1' })) => ({
+  send: mock((_email: OutgoingEmail) => outcome()),
+});
 
-function setup() {
-  const database = testDatabase();
-  const run = <A, E>(program: Effect.Effect<A, E, SqlClient>) => runWith(database, program);
+function setup(options: { send?: ReturnType<typeof binding> | null } = {}) {
+  const send = options.send === null ? undefined : (options.send ?? binding());
+  const app = testApp({ binding: send, sender: SENDER });
   const row = (id: string) =>
-    run(
+    app.run(
       Effect.gen(function* () {
-        const sql = yield* SqlClient;
-        const [found] = yield* sql<Record<string, unknown>>`
-          SELECT * FROM contact_messages WHERE id = ${id}`;
+        const db = yield* Database;
+        const [found] = yield* db.select().from(contactMessages).where(eq(contactMessages.id, id));
         return found;
       }),
     );
   const exec = (statement: string) =>
-    run(
-      Effect.gen(function* () {
-        const sql = yield* SqlClient;
-        yield* sql.unsafe(statement);
-      }),
-    );
-  return { run, row, exec };
+    app.run(SqlClient.SqlClient.use((sql) => sql.unsafe(statement)));
+  const messages = <A, E>(
+    use: (service: Messages['Service']) => Effect.Effect<A, E, AdminSession>,
+  ) => app.run(Messages.use(use));
+  return { send, row, exec, messages, run: app.run };
 }
 
 describe('team notifications', () => {
   test('waits in the database when email is not configured', async () => {
-    const { run, row } = setup();
-    const stored = message();
-    await run(saveMessage(stored));
-    expect(await run(notifyMessage(stored.id, { mailer: undefined, from: FROM }))).toBe(
-      'unconfigured',
-    );
-    expect(await run(notifyMessage(stored.id, { mailer: mailer(), from: undefined }))).toBe(
-      'unconfigured',
-    );
-    expect(await row(stored.id)).toMatchObject({ notify_status: 'pending', notify_attempts: 0 });
+    const { row, messages } = setup({ send: null });
+    const stored = newMessage();
+    await messages((m) => m.save(stored));
+    expect(await messages((m) => m.notify(stored.id))).toBe('unconfigured');
+    expect(await row(stored.id)).toMatchObject({ notifyStatus: 'pending', notifyAttempts: 0 });
+    expect((await messages((m) => m.list())).notifying).toBe(false);
   });
 
   test('emails the team inbox once, with the visitor as reply-to', async () => {
-    const { run, row } = setup();
-    const stored = message();
-    await run(saveMessage(stored));
-    const team = mailer();
-    expect(await run(notifyMessage(stored.id, { mailer: team, from: FROM }))).toBe('sent');
-    expect(await run(notifyMessage(stored.id, { mailer: team, from: FROM }))).toBe('skipped');
-    expect(team.send).toHaveBeenCalledTimes(1);
-    const email = team.send.mock.calls[0]![0];
+    const { send, row, messages } = setup();
+    const stored = newMessage();
+    await messages((m) => m.save(stored));
+    expect(await messages((m) => m.notify(stored.id))).toBe('sent');
+    expect(await messages((m) => m.notify(stored.id))).toBe('skipped');
+    expect(send?.send).toHaveBeenCalledTimes(1);
+    const email = send!.send.mock.calls[0]![0];
     expect(email).toMatchObject({
-      from: { email: FROM, name: 'Site Essor Systems' },
+      from: { email: SENDER, name: 'Site Essor Systems' },
       to: CONTACT_INBOX,
       replyTo: stored.email,
       subject: 'Nouvelle demande de contact : Camille Dupont (Transports Exemple)',
@@ -95,127 +89,192 @@ describe('team notifications', () => {
     expect(email.text).toContain('Version de la page : A — Vidéo plein écran');
     expect(email.text).toContain(MESSAGES_ADMIN_URL);
     expect(await row(stored.id)).toMatchObject({
-      notify_status: 'sent',
-      notify_attempts: 1,
-      notify_error: null,
+      notifyStatus: 'sent',
+      notifyAttempts: 1,
+      notifyError: null,
     });
   });
 
   test('keeps visitor text out of the email headers', async () => {
-    const { run } = setup();
-    const stored = message({ name: 'Camille\r\nBcc: victim@example.com', company: 'A\u0000B' });
-    await run(saveMessage(stored));
-    const team = mailer();
-    await run(notifyMessage(stored.id, { mailer: team, from: FROM }));
-    const subject = team.send.mock.calls[0]![0].subject;
+    const { send, messages } = setup();
+    const stored = newMessage({ name: 'Camille\r\nBcc: victim@example.com', company: 'A\u0000B' });
+    await messages((m) => m.save(stored));
+    await messages((m) => m.notify(stored.id));
+    const subject = send!.send.mock.calls[0]![0].subject;
     for (const character of ['\r', '\n', '\u0000']) expect(subject).not.toContain(character);
     expect(subject).toBe('Nouvelle demande de contact : Camille Bcc: victim@example.com (A B)');
   });
 
   test('records the binding error code and retries later', async () => {
-    const { run, row } = setup();
-    const stored = message();
-    await run(saveMessage(stored));
-    const failing = mailer(() =>
+    const failing = binding(() =>
       Promise.reject(Object.assign(new Error('limit'), { code: 'E_RATE_LIMIT_EXCEEDED' })),
     );
-    expect(await run(notifyMessage(stored.id, { mailer: failing, from: FROM }))).toBe('failed');
+    const { row, messages } = setup({ send: failing });
+    const stored = newMessage();
+    await messages((m) => m.save(stored));
+    expect(await messages((m) => m.notify(stored.id))).toBe('failed');
     expect(await row(stored.id)).toMatchObject({
-      notify_status: 'failed',
-      notify_error: 'E_RATE_LIMIT_EXCEEDED',
+      notifyStatus: 'failed',
+      notifyError: 'E_RATE_LIMIT_EXCEEDED',
     });
-    const working = mailer();
-    expect(await run(notifyPendingMessages({ mailer: working, from: FROM }))).toEqual([
-      { id: stored.id, status: 'sent' },
-    ]);
-    expect(await row(stored.id)).toMatchObject({ notify_status: 'sent', notify_attempts: 2 });
+    failing.send.mockImplementation(async () => ({ messageId: 'm2' }));
+    expect(await messages((m) => m.notifyPending())).toEqual([{ id: stored.id, outcome: 'sent' }]);
+    expect(await row(stored.id)).toMatchObject({ notifyStatus: 'sent', notifyAttempts: 2 });
   });
 
   test('never stores provider messages, only short error codes', async () => {
-    const { run, row } = setup();
-    const stored = message();
-    await run(saveMessage(stored));
-    const failing = mailer(() =>
+    const failing = binding(() =>
       Promise.reject(Object.assign(new Error('x'), { code: 'private diagnostic: camille' })),
     );
-    await run(notifyMessage(stored.id, { mailer: failing, from: FROM }));
-    expect(await row(stored.id)).toMatchObject({ notify_error: 'SEND_FAILED' });
+    const { row, messages } = setup({ send: failing });
+    const stored = newMessage();
+    await messages((m) => m.save(stored));
+    await messages((m) => m.notify(stored.id));
+    expect(await row(stored.id)).toMatchObject({ notifyError: 'SEND_FAILED' });
   });
 
   test('stops after the maximum number of attempts', async () => {
-    const { run } = setup();
-    const stored = message();
-    await run(saveMessage(stored));
-    const failing = mailer(() => Promise.reject(new Error('down')));
+    const failing = binding(() => Promise.reject(new Error('down')));
+    const { messages } = setup({ send: failing });
+    const stored = newMessage();
+    await messages((m) => m.save(stored));
     for (let attempt = 0; attempt < MAX_NOTIFY_ATTEMPTS; attempt++) {
-      expect(await run(notifyMessage(stored.id, { mailer: failing, from: FROM }))).toBe('failed');
+      expect(await messages((m) => m.notify(stored.id))).toBe('failed');
     }
-    expect(await run(notifyMessage(stored.id, { mailer: failing, from: FROM }))).toBe('skipped');
-    expect(await run(notifyPendingMessages({ mailer: failing, from: FROM }))).toEqual([]);
+    expect(await messages((m) => m.notify(stored.id))).toBe('skipped');
+    expect(await messages((m) => m.notifyPending())).toEqual([]);
     expect(failing.send).toHaveBeenCalledTimes(MAX_NOTIFY_ATTEMPTS);
   });
 
   test('retries an interrupted send only once it is stale', async () => {
-    const { run, row, exec } = setup();
-    const stored = message();
-    await run(saveMessage(stored));
+    const { row, exec, messages } = setup();
+    const stored = newMessage();
+    await messages((m) => m.save(stored));
     await exec(
       `UPDATE contact_messages SET notify_status = 'sending', notify_attempts = 1,
         notify_updated_at = ${Date.now()} WHERE id = '${stored.id}'`,
     );
-    const team = mailer();
-    expect(await run(notifyPendingMessages({ mailer: team, from: FROM }))).toEqual([]);
+    expect(await messages((m) => m.notifyPending())).toEqual([]);
     await exec(
       `UPDATE contact_messages SET notify_updated_at = ${Date.now() - STALE_SENDING_MS - 1000}
         WHERE id = '${stored.id}'`,
     );
-    expect(await run(notifyPendingMessages({ mailer: team, from: FROM }))).toEqual([
-      { id: stored.id, status: 'sent' },
-    ]);
-    expect(await row(stored.id)).toMatchObject({ notify_status: 'sent', notify_attempts: 2 });
+    expect(await messages((m) => m.notifyPending())).toEqual([{ id: stored.id, outcome: 'sent' }]);
+    expect(await row(stored.id)).toMatchObject({ notifyStatus: 'sent', notifyAttempts: 2 });
+  });
+
+  test('a send that outlived its claim does not overwrite the attempt that replaced it', async () => {
+    const stored = newMessage();
+    let takeOver: () => Promise<unknown> = async () => {};
+    const { row, exec, messages } = setup({
+      send: binding(async () => {
+        await takeOver();
+        return { messageId: 'm1' };
+      }),
+    });
+    takeOver = () =>
+      exec(`UPDATE contact_messages SET notify_attempts = 2 WHERE id = '${stored.id}'`);
+    await messages((m) => m.save(stored));
+    expect(await messages((m) => m.notify(stored.id))).toBe('sent');
+    expect(await row(stored.id)).toMatchObject({ notifyStatus: 'sending', notifyAttempts: 2 });
   });
 
   test('does not notify about old messages', async () => {
-    const { run, exec } = setup();
-    const stored = message();
-    await run(saveMessage(stored));
+    const { send, exec, messages } = setup();
+    const stored = newMessage();
+    await messages((m) => m.save(stored));
     await exec(
       `UPDATE contact_messages SET created_at = ${Date.now() - NOTIFY_WINDOW_MS - 1000}
         WHERE id = '${stored.id}'`,
     );
-    const team = mailer();
-    expect(await run(notifyPendingMessages({ mailer: team, from: FROM }))).toEqual([]);
-    expect(team.send).not.toHaveBeenCalled();
+    expect(await messages((m) => m.notifyPending())).toEqual([]);
+    expect(send?.send).not.toHaveBeenCalled();
   });
 });
 
 describe('message inbox', () => {
+  test('stores a message once per submission ID', async () => {
+    const { messages } = setup();
+    const stored = newMessage();
+    expect(await messages((m) => m.save(stored))).toBe('stored');
+    expect(await messages((m) => m.save(stored))).toBe('duplicate');
+    expect((await messages((m) => m.list())).total).toBe(1);
+  });
+
   test('lists the newest messages first, with the total', async () => {
-    const { run, exec } = setup();
-    const older = message({ name: 'Ancien' });
-    const newer = message({ name: 'Récent' });
-    await run(saveMessage(older));
-    await run(saveMessage(newer));
+    const { exec, messages } = setup();
+    const older = newMessage({ name: 'Ancien' });
+    const newer = newMessage({ name: 'Récent' });
+    await messages((m) => m.save(older));
+    await messages((m) => m.save(newer));
     await exec(
       `UPDATE contact_messages SET created_at = created_at - 60000 WHERE id = '${older.id}'`,
     );
-    const { messages, total } = await run(loadMessages({ limit: 1 }));
+    const { messages: listed, total } = await messages((m) => m.list({ limit: 1 }));
     expect(total).toBe(2);
-    expect(messages.map((stored) => stored.name)).toEqual(['Récent']);
+    expect(listed.map((stored) => stored.name)).toEqual(['Récent']);
   });
 
   test('deletes messages past the retention period', async () => {
-    const { run, row, exec } = setup();
-    const expired = message();
-    const kept = message();
-    await run(saveMessage(expired));
-    await run(saveMessage(kept));
+    const { row, exec, messages } = setup();
+    const expired = newMessage();
+    const kept = newMessage();
+    await messages((m) => m.save(expired));
+    await messages((m) => m.save(kept));
     await exec(
       `UPDATE contact_messages SET created_at = ${Date.now() - MESSAGE_RETENTION_MS - 1000}
         WHERE id = '${expired.id}'`,
     );
-    await run(purgeExpiredMessages());
+    await messages((m) => m.purgeExpired);
     expect(await row(expired.id)).toBeUndefined();
     expect(await row(kept.id)).toBeDefined();
+  });
+});
+
+describe('notification lifecycle', () => {
+  const columns = (
+    notifyStatus: NotifyStatus,
+    notifyAttempts: number,
+    notifyError: string | null,
+  ) => ({
+    notifyStatus,
+    notifyAttempts,
+    notifyError,
+  });
+
+  test('reads each stored status as one state with only the facts that state has', () => {
+    expect(notificationOf(columns('pending', 0, null))).toEqual({ status: 'pending' });
+    expect(notificationOf(columns('sending', 1, null))).toEqual({ status: 'sending' });
+    expect(notificationOf(columns('sent', 1, null))).toEqual({ status: 'sent' });
+    expect(notificationOf(columns('failed', 1, 'E_RATE_LIMIT'))).toEqual({
+      status: 'retrying',
+      error: 'E_RATE_LIMIT',
+    });
+    expect(notificationOf(columns('failed', MAX_NOTIFY_ATTEMPTS, 'TIMEOUT'))).toEqual({
+      status: 'abandoned',
+      error: 'TIMEOUT',
+    });
+  });
+
+  test('a failure always has an error, even for a row written without one', () => {
+    expect(notificationOf(columns('failed', 1, null))).toEqual({
+      status: 'retrying',
+      error: 'erreur',
+    });
+  });
+
+  test('the inbox lists the state of each message', async () => {
+    const failing = binding(() => Promise.reject(new Error('down')));
+    const { messages } = setup({ send: failing });
+    const stored = newMessage();
+    await messages((m) => m.save(stored));
+    expect((await messages((m) => m.list())).messages[0]?.notification).toEqual({
+      status: 'pending',
+    });
+    await messages((m) => m.notify(stored.id));
+    expect((await messages((m) => m.list())).messages[0]?.notification).toEqual({
+      status: 'retrying',
+      error: 'SEND_FAILED',
+    });
   });
 });

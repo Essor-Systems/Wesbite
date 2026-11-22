@@ -37,8 +37,5 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .wrangler/
 .dev.vars
 
-# Astro-generated files
-.astro/
-.data/
 .env.*
 !.env.example

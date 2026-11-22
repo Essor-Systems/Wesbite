@@ -1,0 +1,3 @@
+-- Baseline: the schema that migrations/0001_events.sql, 0002_contact_messages.sql and
+-- 0003_erasures.sql already created. Drizzle Kit diffs the schema against snapshot.json; this
+-- file is never applied.

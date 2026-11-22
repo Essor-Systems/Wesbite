@@ -1,6 +1,14 @@
 # Essor Systems
 
-French agency website for transport and logistics companies, built with Bun, TypeScript, Astro, Vite, StyleX, and Effect. It runs on Cloudflare Workers and stores contact messages and its A/B test log in Cloudflare D1.
+French agency website for transport and logistics companies. It runs on Cloudflare Workers and stores contact messages and its A/B test log in Cloudflare D1.
+
+- **UI:** [SolidJS 2](https://github.com/solidjs/solid) rendered by [TanStack Start](https://tanstack.com/start) (Router, server functions, middleware), with [TanStack Query](https://tanstack.com/query) for the admin dashboard.
+- **Styling:** [StyleX](https://stylexjs.com), icons from [Lucide](https://lucide.dev).
+- **Server:** [Effect](https://effect.website) v4 services and layers. Errors are typed, time comes from Effect's `Clock`, and every service is tested against in-memory SQLite.
+- **Database:** [Drizzle ORM](https://orm.drizzle.team) 1.0 with its Effect driver for D1. The schema is in `src/server/db/schema.ts`.
+- **Tooling:** Bun, Vite 8, TypeScript, Oxlint and Oxfmt.
+
+> Solid 2, TanStack Start for Solid 2 and Drizzle 1.0 are release candidates. `@tanstack/solid-start` and `@tanstack/solid-router` are pinned to `2.0.0-rc.10`, because `rc.11` imports a `request-scope` module that its own pinned `@tanstack/start-server-core` does not contain yet. Move the pin once a fixed release is out.
 
 ## Run locally
 
@@ -10,15 +18,46 @@ bun run db:migrate
 bun run dev
 ```
 
-`bun run db:migrate` creates the tables in a local D1 database under `.wrangler/`. No Cloudflare account is needed for local development. Open the local URL printed by Astro.
+`bun run db:migrate` creates the tables in a local D1 database under `.wrangler/`. No Cloudflare account is needed for local development. Open the local URL printed by Vite.
 
 ## Local settings
 
 Copy `.env.example` to `.dev.vars` for local development. The site needs no secrets.
 
-- `ADMIN_LOCAL_ACCESS=true` opens `/admin` locally without Cloudflare Access. It only works under `astro dev`; production builds drop it. `bun run dev` listens on every network interface, so anyone on your network can open the dashboard while it is on.
+- `ADMIN_LOCAL_ACCESS=true` opens `/admin` locally without Cloudflare Access. It only works under `vite dev`; production builds drop it. `bun run dev` listens on every network interface, so anyone on your network can open the dashboard while it is on.
 
-`astro preview` runs the built Worker from `dist/server/wrangler.json`, so it reads `dist/server/.dev.vars` instead. Copy the file there after building if you preview locally.
+`vite preview` runs the built Worker from `dist/server/wrangler.json`, so it reads `dist/server/.dev.vars`, which the build copies from `.dev.vars`. The bypass is off there.
+
+## How it is organised
+
+```
+src/
+  routes/        File-based routes: /, /confidentialite, /admin/*, /api/events, /api/contact
+  components/    Solid components (Site frame, ContactForm, landing pages, admin header)
+  functions/     Server functions (createServerFn): thin transport over the Effect services
+  server/        Server-only code: Effect services, Drizzle schema, runtime layer, scheduled jobs
+  shared/        Plain code that runs on both sides: schemas, statistics, formatting, constants
+  queries/       TanStack Query options for the admin dashboard
+  styles/        StyleX modules
+  start.ts       Global request middleware: CSRF check, admin response headers
+  worker.ts      The Worker entry: TanStack's handler plus the cron trigger
+tests/           bun test, against in-memory SQLite with the real migrations
+```
+
+Server code is built from Effect services, each with a `layer`: `Database` (Drizzle on D1), `Analytics`, `Messages`, `Erasures`, `AdminAccess` (Cloudflare Access), `Mailer` (the optional email binding) and `Background` (`waitUntil`). `src/server/runtime.server.ts` composes the layers once per isolate. Server functions call `runServer(program)`; tests build the same services over SQLite with a fake mailer.
+
+### Database and migrations
+
+Wrangler applies the SQL files in `migrations/`. The first three were written by hand and are already applied in production; the Drizzle schema matches them exactly, and `drizzle/00000000000000_baseline` records that state.
+
+To change the schema, edit `src/server/db/schema.ts`, then:
+
+```sh
+bun run db:generate        # diffs the schema, writes drizzle/<timestamp>_<name>/ and migrations/NNNN_<name>.sql
+bun run db:migrate         # applies it to the local database
+```
+
+`bun run db:check` fails if the schema and the migrations differ. Name a migration with `bun run db:generate -- --name add_something`.
 
 ## The A/B test
 
@@ -27,13 +66,15 @@ The homepage serves one of two versions:
 - **A, `video`:** the full-screen video hero with the About section and contact form.
 - **B, `offer`:** the conversion-focused page with headline, proof image, form, and three objections.
 
-The middleware assigns new visitors to a version at random and remembers it in the `essor_variant` cookie for 13 months. Add `?variant=video` or `?variant=offer` to preview a version; this also switches that browser to it.
+The `startVisit` server function assigns new visitors to a version at random and remembers it in the `essor_variant` cookie for 13 months. Add `?variant=video` or `?variant=offer` to preview a version; this also switches that browser to it. Each load of the page starts a new measured visit.
 
-The browser reports page views, link clicks, scroll depth, active time, form starts, and filled field names to `/api/events`. It never sends what visitors type. The server records each contact form outcome. Events are kept 25 months, the CNIL limit for audience measurement.
+The browser reports page views, link clicks, scroll depth, active time, form starts, and filled field names to `/api/events` (`src/lib/tracker.ts`). It never sends what visitors type. The server records each contact form outcome. Events are kept 25 months, the CNIL limit for audience measurement.
 
 ## Contact messages
 
-The contact form stores each message in the `contact_messages` table before it confirms anything to the visitor, so a request is never lost to an email failure. A resubmitted form keeps its submission ID and is stored once. `/admin/messages` lists the messages, newest first, with reply and call links.
+The contact form stores each message in the `contact_messages` table before it confirms anything to the visitor, so a request is never lost to an email failure. A resubmitted form keeps its submission ID and is stored once. `/admin/messages` lists the messages, newest first, with reply and call links, and refreshes every 30 seconds.
+
+With JavaScript, the form posts through the `sendContact` server function and updates in place, keeping what the visitor typed when something needs fixing. Without JavaScript, it posts to `/api/contact`, which redirects back to the page with the outcome in the address. Both run the same code (`src/server/contact.server.ts`).
 
 After a message is stored, the Worker emails a notification to `contact@essorsystems.com` through a Cloudflare [`send_email` binding](https://developers.cloudflare.com/email-service/configuration/send-bindings/) named `CONTACT_EMAIL`, with the visitor as reply-to. The visitor does not wait for it. A failed notification is retried by the scheduled job, up to 8 attempts within 3 days, and its status is shown next to the message.
 
@@ -47,15 +88,17 @@ Messages are deleted 3 years after they were sent, the CNIL guideline for prospe
 
 ## Scheduled job
 
-`src/worker.ts` wraps Astro's request handler and adds a cron trigger that runs every 15 minutes. It retries contact notifications, then deletes messages and events past their retention periods. To run it locally, serve the build with `bunx wrangler dev -c dist/server/wrangler.json --persist-to .wrangler/state` and open `/cdn-cgi/handler/scheduled`.
+`src/worker.ts` wraps TanStack Start's request handler and adds a cron trigger that runs every 15 minutes (`scheduledJobs` in `src/server/jobs.server.ts`). It retries contact notifications, then deletes messages and events past their retention periods. Every task runs even if another fails. To run it locally, serve the build with `bunx wrangler dev -c dist/server/wrangler.json --persist-to .wrangler/state` and open `/cdn-cgi/handler/scheduled`.
 
 ## The admin dashboard
 
-`/admin` has three pages: the A/B results, the contact messages, and personal data erasure. The results page ranks the versions by successful form submissions per visit and by average active time per visit. It shows whether the difference in submission rate is statistically significant, event counts per version, and the latest 100 events.
+`/admin` has three pages: the A/B results, the contact messages, and personal data erasure. The results page ranks the versions by successful form submissions per visit and by average active time per visit. It shows whether the difference in submission rate is statistically significant, event counts per version, and the latest 100 events. It refreshes every minute.
 
 Two kinds of accounts can open it: `@essorsystems.com` addresses, and members of the Essor Systems Cloudflare account, whatever their address. [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/self-hosted-public-app/) handles sign-in, so the site stores no passwords. The sign-in page offers two methods: a one-time code that Access emails to an `@essorsystems.com` address, or **Cloudflare**, which signs in with a Cloudflare account and only accepts members of this account.
 
-Access is checked twice. Cloudflare Access stops unauthenticated visitors before they reach the Worker. The Worker then verifies the `Cf-Access-Jwt-Assertion` token on every `/admin` request, in the middleware and again in the page: the signature against the team's public keys, the issuer, the application audience, the expiry, and then the account. An `@essorsystems.com` address passes. Any other address passes only if Access reports that it signed in with the Cloudflare account members login (`CF_ACCESS_MEMBER_IDP`), which the Worker asks Access's `get-identity` endpoint once per token. This keeps the dashboard closed if Access is misconfigured or the Worker is reached another way, such as its `workers.dev` URL. `/admin` accepts only `GET` requests, except the erasure form, which also accepts a `POST` from the site's own origin.
+Access is checked twice. Cloudflare Access stops unauthenticated visitors before they reach the Worker. The Worker then verifies the `Cf-Access-Jwt-Assertion` token itself: in the `/admin` route guard, and again in a middleware attached to every admin server function, so the data stays protected even if a route changes. It checks the signature against the team's public keys, the issuer, the application audience, the expiry, and then the account. An `@essorsystems.com` address passes. Any other address passes only if Access reports that it signed in with the Cloudflare account members login (`CF_ACCESS_MEMBER_IDP`), which the Worker asks Access's `get-identity` endpoint once per token. This keeps the dashboard closed if Access is misconfigured or the Worker is reached another way, such as its `workers.dev` URL.
+
+`src/start.ts` adds two global checks. Anything that changes data (server functions, `/api/contact`, `/api/events`) must come from this site: it uses TanStack Start's CSRF middleware, which reads `Sec-Fetch-Site`, `Origin` and `Referer`. Admin pages answer only `GET` and `HEAD`, and are never cached, indexed or framed.
 
 ### Erasure requests (RGPD)
 
@@ -79,7 +122,9 @@ bun run db:migrate:remote
 bun run deploy
 ```
 
-Apply new migrations to the production database before merging the code that uses them. If you change the public domain, update `site` and `security.allowedDomains` in `astro.config.ts` before rebuilding.
+Apply new migrations to the production database before merging the code that uses them. `vite build` writes the deployable Worker to `dist/server` and a redirect in `.wrangler/deploy/config.json`, so `wrangler deploy` needs no flags. If you change the public domain, update `SITE_ORIGIN` and `TRUSTED_ORIGINS` in `src/shared/site.ts`.
+
+After changing `wrangler.jsonc`, run `bun run cf-typegen` to refresh `src/worker-configuration.d.ts`.
 
 ## Check the implementation
 
@@ -87,12 +132,13 @@ Apply new migrations to the production database before merging the code that use
 bun run fmt:check
 bun run lint
 bun test
-bun run check
+bun run check       # tsc --noEmit
+bun run db:check
 bun run build
 ```
 
-The tests run the D1 migrations and queries against in-memory SQLite. They cover the analytics rankings, event validation and caps, contact message storage and notification retries, and the Cloudflare Access token checks. The notification tests use a fake email binding and never send live email. Once the binding is enabled, `bun run dev` simulates it: it writes each email under `.wrangler/tmp/email/` instead of sending it.
+The tests run the D1 migrations and the Drizzle queries against in-memory SQLite. They cover the analytics rankings, event validation and caps, contact message storage and notification retries, erasure, the scheduled job, and the Cloudflare Access token checks. The notification tests use a fake email binding and never send live email. Once the binding is enabled, local development simulates it instead of sending live email.
 
-`bun install` enables the pre-commit hook in `.githooks/pre-commit`. Before each commit, it formats staged files with Oxfmt, then runs Oxlint on staged JavaScript, TypeScript, and Astro files. Run `bun run fmt` to format the project or `bun run lint:fix` to apply safe lint fixes. Oxlint checks scripts in Astro files, so keep running `bun run check` for Astro template and type diagnostics.
+`bun install` enables the pre-commit hook in `.githooks/pre-commit`. Before each commit, it formats staged files with Oxfmt, then runs Oxlint on staged JavaScript and TypeScript files. Run `bun run fmt` to format the project or `bun run lint:fix` to apply safe lint fixes.
 
-The privacy page and 404 page are generated as static HTML. StyleX compiles through Astro's Vite pipeline. The site uses Arial with a system sans-serif fallback.
+The site uses Arial with a system sans-serif fallback. StyleX compiles through Vite: `vite dev` serves its CSS from `/virtual:stylex.css`, and builds emit it as the stylesheet generated from `src/styles/global.css`.
