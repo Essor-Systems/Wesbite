@@ -1,5 +1,11 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "singleQuote": true,
-  "astro": true
+  "ignorePatterns": [
+    "drizzle/**",
+    "src/routeTree.gen.ts",
+    "src/worker-configuration.d.ts",
+    "dist/**",
+    "bun.lock"
+  ]
 }

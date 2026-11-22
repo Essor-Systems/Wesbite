@@ -1,0 +1,57 @@
+import { Context, Effect, Layer, Schema } from 'effect';
+
+export interface OutgoingEmail {
+  from: { email: string; name: string };
+  to: string;
+  replyTo: string;
+  subject: string;
+  text: string;
+}
+
+/** The subset of Cloudflare's `SendEmail` binding the site uses. */
+export interface EmailBinding {
+  send(message: OutgoingEmail): Promise<unknown>;
+}
+
+/** The email binding rejected the message; `code` is a short identifier such as `E_RATE_LIMIT`. */
+export class MailerError extends Schema.TaggedError<MailerError>()('MailerError', {
+  code: Schema.String,
+}) {}
+
+/** Error codes from the email binding are short identifiers such as `E_RATE_LIMIT_EXCEEDED`. */
+export function errorCode(error: unknown) {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
+  return /^[A-Z0-9_]{1,60}$/.test(code) ? code : 'SEND_FAILED';
+}
+
+/**
+ * Notifies the team by email. Both the binding and the sender address are needed; without them
+ * `enabled` is false and messages wait in the database, listed in /admin/messages.
+ */
+export class Mailer extends Context.Service<
+  Mailer,
+  {
+    readonly enabled: boolean;
+    /** The configured sender address, when notifications are on. */
+    readonly sender: string | undefined;
+    send(email: OutgoingEmail): Effect.Effect<void, MailerError>;
+  }
+>()('essor/Mailer') {
+  static readonly layer = (binding: EmailBinding | undefined, sender: string | undefined) =>
+    Layer.succeed(
+      Mailer,
+      Mailer.of({
+        enabled: Boolean(binding && sender),
+        sender,
+        send: (email) =>
+          Effect.tryPromise({
+            try: async () => {
+              if (!binding) throw new Error('No email binding');
+              await binding.send(email);
+            },
+            catch: (error) => new MailerError({ code: errorCode(error) }),
+          }),
+      }),
+    );
+}

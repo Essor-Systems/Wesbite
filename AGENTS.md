@@ -1,7 +1,15 @@
 # Formatting and linting
 
 - Run `bun run fmt` and `bun run lint` after code changes. Keep `bun run fmt:check` passing.
-- The pre-commit hook formats staged files with Oxfmt and runs Oxlint. Keep `bun run check` passing for Astro template and type diagnostics.
+- The pre-commit hook formats staged files with Oxfmt and runs Oxlint. Keep `bun run check` passing for type diagnostics (`tsc --noEmit`) and `bun test` passing for the server logic.
+
+# Stack
+
+- The UI is SolidJS 2 rendered by TanStack Start. Solid 2 is not Solid 1: props are values, never destructure them, read signals inside JSX or effects, use `Loading` and `Errored` instead of `Suspense` and `ErrorBoundary`, and give `createEffect` a compute function and an apply function. `node_modules/solid-js/CHEATSHEET.md` lists the differences.
+- Do not read a disabled TanStack Query query in a component, and do not await a navigation inside a mutation's `onSuccess`: Solid 2 holds the screen for both. Mount the query only when it is enabled, and fire the navigation without awaiting it.
+- Server code lives in `src/server` as Effect v4 services (`Context.Service`) with a `layer`, over a Drizzle `Database`. Server functions in `src/functions` stay thin: validate, then `runServer(program)`. Anything an admin server function reads or changes goes through the `requireAdmin` middleware.
+- Change the database schema in `src/server/db/schema.ts`, then run `bun run db:generate`. Wrangler applies the exported `migrations/*.sql`. `bun run db:check` must pass.
+- Keep `@tanstack/solid-start` and `@tanstack/solid-router` pinned to the same exact version. See the README before moving the pin.
 
 # Styling
 
@@ -13,6 +21,6 @@
 
 # Icons
 
-- Use Lucide icons from `@lucide/astro` for every UI icon.
-- Import the required icon components directly from the package.
+- Use Lucide icons from `@lucide/solid` for every UI icon.
+- Import the required icon components directly from the package, and render them through the `Icon` component in `src/components/Icon.tsx`, which applies the site's size, stroke, and accessibility defaults.
 - Never use custom SVG icons, including handwritten SVG markup, copied SVG path data, or custom SVG icon assets.
