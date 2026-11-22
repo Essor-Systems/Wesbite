@@ -49,7 +49,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
     }
     // First check: Cloudflare Access must have signed this request for an @essorsystems.com
-    // account. Each admin page verifies the token again before it reads any data.
+    // address or a member of the Cloudflare account. Each admin page verifies the token again before it reads any data.
     // The sign-in page is the only admin route that reads no data, so it stays open.
     const admin = await currentAdmin(request);
     if (Option.isSome(admin)) context.locals.admin = admin.value;

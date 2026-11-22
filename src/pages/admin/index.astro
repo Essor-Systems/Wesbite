@@ -1,10 +1,11 @@
 ---
 import * as stylex from '@stylexjs/stylex';
-import { Clock, LogOut, MousePointerClick, Trophy } from '@lucide/astro';
+import { Clock, MousePointerClick, Trophy } from '@lucide/astro';
 import { Option } from 'effect';
+import AdminHeader from '../../components/AdminHeader.astro';
 import Site from '../../layouts/Site.astro';
-import { ACCESS_LOGOUT_PATH, currentAdmin } from '../../lib/admin-session';
-import { loadReport, purgeExpiredEvents } from '../../lib/analytics';
+import { currentAdmin } from '../../lib/admin-session';
+import { loadReport } from '../../lib/analytics';
 import { VARIANTS, VARIANT_LABELS, type Variant } from '../../lib/experiment';
 import { runDb } from '../../lib/runtime';
 import { admin } from '../../styles/admin.stylex';
@@ -27,9 +28,6 @@ const requested = Number(Astro.url.searchParams.get('days') ?? 30);
 const days = PERIODS.some((period) => period.days === requested) ? requested : 30;
 const since = days === 0 ? 0 : Date.now() - days * 24 * 60 * 60_000;
 
-await runDb(purgeExpiredEvents()).catch((error: unknown) =>
-  console.error('Could not purge expired data', error),
-);
 const report = await runDb(loadReport({ since }));
 
 const percent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 1 });
@@ -86,31 +84,12 @@ const countFor = (variant: Variant, type: string) =>
   noindex
 >
   <div {...stylex.attrs(base.element, admin.shell)}>
-    <header {...stylex.attrs(base.element, admin.header)}>
-      <div {...stylex.attrs(base.element)}>
-        <h1 {...stylex.attrs(base.element, base.text, admin.title)}>Résultats du test A/B</h1>
-        <p {...stylex.attrs(base.element, base.text, admin.muted)}>
-          Page d’accueil · une visite = un chargement de la page avec JavaScript actif
-        </p>
-      </div>
-      <div {...stylex.attrs(base.element, admin.account)}>
-        <span {...stylex.attrs(base.element, admin.muted)}>{session.value.email}</span>
-        {session.value.source === 'access' && (
-          <a
-            href={ACCESS_LOGOUT_PATH}
-            {...stylex.attrs(base.element, base.link, admin.ghostButton)}
-          >
-            <LogOut
-              {...stylex.attrs(base.element, base.icon)}
-              size={16}
-              stroke-width={1.5}
-              aria-hidden="true"
-            />
-            Se déconnecter
-          </a>
-        )}
-      </div>
-    </header>
+    <AdminHeader
+      title="Résultats du test A/B"
+      subtitle="Page d’accueil · une visite = un chargement de la page avec JavaScript actif"
+      identity={session.value}
+      current="results"
+    />
 
     <nav aria-label="Période" {...stylex.attrs(base.element, admin.periods)}>
       {PERIODS.map((period) => (

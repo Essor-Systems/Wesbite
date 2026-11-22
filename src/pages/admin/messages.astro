@@ -1,0 +1,171 @@
+---
+import * as stylex from '@stylexjs/stylex';
+import { Info, Mail, MailCheck, MailClock, MailExclamationPoint, Phone } from '@lucide/astro';
+import { Option } from 'effect';
+import parsePhoneNumber from 'libphonenumber-js/max';
+import AdminHeader from '../../components/AdminHeader.astro';
+import Site from '../../layouts/Site.astro';
+import { currentAdmin } from '../../lib/admin-session';
+import { VARIANT_LABELS } from '../../lib/experiment';
+import { loadMessages, MAX_NOTIFY_ATTEMPTS, type StoredMessage } from '../../lib/messages';
+import { notifyConfig, runDb } from '../../lib/runtime';
+import { admin, inbox } from '../../styles/admin.stylex';
+import { base } from '../../styles/base.stylex';
+import { s } from '../../styles/site.stylex';
+
+export const prerender = false;
+
+// Second check, as on the dashboard: this page verifies the Access token itself.
+const session = await currentAdmin(Astro.request);
+if (Option.isNone(session)) return new Response('Forbidden', { status: 403 });
+
+const { messages, total } = await runDb(loadMessages());
+const config = notifyConfig();
+const notifying = Boolean(config.mailer && config.from);
+
+const dateTime = new Intl.DateTimeFormat('fr-FR', {
+  dateStyle: 'full',
+  timeStyle: 'short',
+  timeZone: 'Europe/Paris',
+});
+const count = new Intl.NumberFormat('fr-FR');
+const displayPhone = (phone: string) => parsePhoneNumber(phone)?.formatInternational() ?? phone;
+const replyLink = (message: StoredMessage) =>
+  `mailto:${message.email}?subject=${encodeURIComponent('Votre demande auprès d’Essor Systems')}`;
+
+function notification(message: StoredMessage) {
+  switch (message.notify_status) {
+    case 'sent':
+      return { icon: MailCheck, label: 'Notifié par courriel', problem: false };
+    case 'failed':
+      return {
+        icon: MailExclamationPoint,
+        label:
+          message.notify_attempts >= MAX_NOTIFY_ATTEMPTS
+            ? `Courriel non envoyé (${message.notify_error ?? 'erreur'})`
+            : `Courriel en échec, nouvel essai prévu (${message.notify_error ?? 'erreur'})`,
+        problem: true,
+      };
+    default:
+      return notifying
+        ? { icon: MailClock, label: 'Courriel en cours d’envoi', problem: false }
+        : undefined;
+  }
+}
+---
+
+<Site
+  title="Messages — Administration Essor Systems"
+  description="Espace d’administration."
+  nav={false}
+  noindex
+>
+  <div {...stylex.attrs(base.element, admin.shell)}>
+    <AdminHeader
+      title="Messages reçus"
+      subtitle={`${count.format(total)} message${total > 1 ? 's' : ''} par le formulaire de contact · conservés 3 ans`}
+      identity={session.value}
+      current="messages"
+    />
+
+    {!notifying && (
+      <p {...stylex.attrs(base.element, base.text, inbox.banner)} role="status">
+        <Info
+          {...stylex.attrs(base.element, base.icon)}
+          size={18}
+          stroke-width={1.5}
+          aria-hidden="true"
+        />
+        <span {...stylex.attrs(base.element)}>
+          Les notifications par courriel ne sont pas activées : les nouveaux messages arrivent
+          uniquement sur cette page. Le README explique comment les envoyer aussi à
+          contact@essorsystems.com.
+        </span>
+      </p>
+    )}
+
+    {messages.length === 0 ? (
+      <p {...stylex.attrs(base.element, base.text, admin.empty)}>Aucun message pour l’instant.</p>
+    ) : (
+      <ol {...stylex.attrs(base.element, inbox.list)}>
+        {messages.map((message) => {
+          const status = notification(message);
+          return (
+            <li {...stylex.attrs(base.element)}>
+              <article
+                {...stylex.attrs(base.element, inbox.card)}
+                aria-labelledby={`message-${message.id}`}
+              >
+                <div {...stylex.attrs(base.element, inbox.head)}>
+                  <h2
+                    id={`message-${message.id}`}
+                    {...stylex.attrs(base.element, base.text, inbox.name)}
+                  >
+                    {message.name} · {message.company}
+                  </h2>
+                  <time
+                    datetime={new Date(message.created_at).toISOString()}
+                    {...stylex.attrs(base.element, admin.muted)}
+                  >
+                    {dateTime.format(message.created_at)}
+                  </time>
+                </div>
+                <div {...stylex.attrs(base.element, inbox.contacts)}>
+                  <a
+                    href={replyLink(message)}
+                    {...stylex.attrs(base.element, base.link, s.inlineLink, inbox.contact)}
+                  >
+                    <Mail
+                      {...stylex.attrs(base.element, base.icon)}
+                      size={16}
+                      stroke-width={1.5}
+                      aria-hidden="true"
+                    />
+                    {message.email}
+                  </a>
+                  <a
+                    href={`tel:${message.phone}`}
+                    {...stylex.attrs(base.element, base.link, s.inlineLink, inbox.contact)}
+                  >
+                    <Phone
+                      {...stylex.attrs(base.element, base.icon)}
+                      size={16}
+                      stroke-width={1.5}
+                      aria-hidden="true"
+                    />
+                    {displayPhone(message.phone)}
+                  </a>
+                </div>
+                <p {...stylex.attrs(base.element, base.text, inbox.body)}>{message.message}</p>
+                <div {...stylex.attrs(base.element, inbox.foot)}>
+                  {message.variant && (
+                    <span {...stylex.attrs(base.element)}>
+                      Page {VARIANT_LABELS[message.variant]}
+                    </span>
+                  )}
+                  {status && (
+                    <span
+                      {...stylex.attrs(
+                        base.element,
+                        inbox.badge,
+                        status.problem && inbox.badgeProblem,
+                      )}
+                    >
+                      <status.icon
+                        {...stylex.attrs(base.element, base.icon)}
+                        size={14}
+                        stroke-width={1.5}
+                        aria-hidden="true"
+                      />
+                      {status.label}
+                    </span>
+                  )}
+                </div>
+              </article>
+            </li>
+          );
+        })}
+      </ol>
+    )}
+  </div>
+</Site>

@@ -1,12 +1,15 @@
-import { Effect, Option } from 'effect';
+import { Effect, Option, Schema } from 'effect';
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 
-/** Only addresses on this domain may open /admin. */
+/** Addresses on this domain may open /admin, as may members of the Cloudflare account. */
 export const ADMIN_DOMAIN = 'essorsystems.com';
 /** Cloudflare Access adds this header to every request it lets through. */
 export const ACCESS_JWT_HEADER = 'cf-access-jwt-assertion';
 
 export type Admin = { email: string };
+
+/** Fetches the full Access identity for a token. Replaced in tests. */
+export type IdentityFetcher = (token: string) => Promise<unknown>;
 
 export interface AccessConfig {
   /** For example `https://essorsystems.cloudflareaccess.com`. */
@@ -14,6 +17,12 @@ export interface AccessConfig {
   /** The Application Audience (AUD) tag of the Access application. */
   audience: string;
   keys: JWTVerifyGetKey;
+  /**
+   * The "Cloudflare account members" login method, which only accepts members of the Essor
+   * Systems Cloudflare account. People who sign in with it may use any address.
+   */
+  memberIdp?: string | undefined;
+  identity?: IdentityFetcher;
 }
 
 /** Accepts `team.cloudflareaccess.com` with or without the scheme and trailing slash. */
@@ -28,7 +37,11 @@ export function normalizeTeamDomain(teamDomain: string) {
 const keySets = new Map<string, JWTVerifyGetKey>();
 
 /** Builds the verifier config, reusing the cached signing keys of the team. */
-export function accessConfig(teamDomain: string | undefined, audience: string | undefined) {
+export function accessConfig(
+  teamDomain: string | undefined,
+  audience: string | undefined,
+  memberIdp?: string | undefined,
+) {
   const issuer = teamDomain ? normalizeTeamDomain(teamDomain) : undefined;
   const aud = audience?.trim();
   if (!issuer || !aud) return undefined;
@@ -37,7 +50,51 @@ export function accessConfig(teamDomain: string | undefined, audience: string | 
     keys = createRemoteJWKSet(new URL('/cdn-cgi/access/certs', issuer));
     keySets.set(issuer, keys);
   }
-  return { issuer, audience: aud, keys } satisfies AccessConfig;
+  return {
+    issuer,
+    audience: aud,
+    keys,
+    memberIdp: memberIdp?.trim() || undefined,
+    identity: (token) => fetchIdentity(issuer, token),
+  } satisfies AccessConfig;
+}
+
+/** Access returns the login method and full identity for a token from the team domain. */
+async function fetchIdentity(issuer: string, token: string) {
+  const response = await fetch(new URL('/cdn-cgi/access/get-identity', issuer), {
+    headers: { cookie: `CF_Authorization=${token}` },
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!response.ok) throw new Error(`Access identity request failed: ${response.status}`);
+  return response.json();
+}
+
+const Identity = Schema.Struct({
+  email: Schema.String,
+  idp: Schema.Struct({ id: Schema.String }),
+});
+
+// Identity lookups cost a request to Access, and every admin page checks the token twice.
+// Results are kept per token until it expires.
+const memberCache = new Map<string, { member: boolean; expires: number }>();
+const MAX_CACHED_TOKENS = 200;
+
+function isAccountMember(token: string, email: string, expires: number, config: AccessConfig) {
+  return Effect.gen(function* () {
+    const { memberIdp, identity } = config;
+    if (!memberIdp || !identity) return false;
+    const key = `${memberIdp} ${token}`;
+    const cached = memberCache.get(key);
+    if (cached && cached.expires > Date.now()) return cached.member;
+    const found = yield* Effect.tryPromise(() => identity(token)).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Identity)),
+    );
+    // The identity must be the one the token was issued for, from the members-only login.
+    const member = found.idp.id === memberIdp && found.email.toLowerCase() === email;
+    if (memberCache.size >= MAX_CACHED_TOKENS) memberCache.clear();
+    memberCache.set(key, { member, expires });
+    return member;
+  });
 }
 
 export function isAdminEmail(email: string) {
@@ -46,8 +103,9 @@ export function isAdminEmail(email: string) {
 }
 
 /**
- * Checks the Cloudflare Access token: signature from the team's keys, issuer, audience, expiry,
- * and an @essorsystems.com address. Any failure means no admin.
+ * Checks the Cloudflare Access token: signature from the team's keys, issuer, audience and
+ * expiry. Then the person must have an @essorsystems.com address, or have signed in with the
+ * Cloudflare account members login. Any failure means no admin.
  */
 export function verifyAccessToken(
   token: string | null | undefined,
@@ -63,7 +121,11 @@ export function verifyAccessToken(
       }),
     );
     const email = typeof payload['email'] === 'string' ? payload['email'].toLowerCase() : '';
-    return isAdminEmail(email) ? Option.some<Admin>({ email }) : Option.none<Admin>();
+    if (!email) return Option.none<Admin>();
+    if (isAdminEmail(email)) return Option.some<Admin>({ email });
+    const expires = (payload.exp ?? 0) * 1000;
+    const member = yield* isAccountMember(token, email, expires, config);
+    return member ? Option.some<Admin>({ email }) : Option.none<Admin>();
   }).pipe(Effect.catch(() => Effect.succeed(Option.none<Admin>())));
 }
 

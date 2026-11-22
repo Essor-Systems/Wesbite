@@ -5,7 +5,8 @@ import { ACCESS_JWT_HEADER, accessConfig, verifyAccessToken, type Admin } from '
 export type AdminIdentity = Admin & { source: 'access' | 'local' };
 
 /**
- * Returns the signed-in admin. In production this is only the Cloudflare Access token.
+ * Returns the signed-in admin. In production this is only the Cloudflare Access token, for an
+ * @essorsystems.com address or a member of the Cloudflare account.
  * `ADMIN_LOCAL_ACCESS=true` in `.dev.vars` opens the dashboard without Access, but only in
  * `astro dev`: production builds remove this branch entirely.
  */
@@ -13,7 +14,11 @@ export async function currentAdmin(request: Request): Promise<Option.Option<Admi
   if (import.meta.env.DEV && getSecret('ADMIN_LOCAL_ACCESS') === 'true') {
     return Option.some({ email: 'développement local', source: 'local' });
   }
-  const config = accessConfig(getSecret('CF_ACCESS_TEAM_DOMAIN'), getSecret('CF_ACCESS_AUD'));
+  const config = accessConfig(
+    getSecret('CF_ACCESS_TEAM_DOMAIN'),
+    getSecret('CF_ACCESS_AUD'),
+    getSecret('CF_ACCESS_MEMBER_IDP'),
+  );
   const admin = await Effect.runPromise(
     verifyAccessToken(request.headers.get(ACCESS_JWT_HEADER), config),
   );
