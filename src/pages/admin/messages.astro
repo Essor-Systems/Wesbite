@@ -1,11 +1,19 @@
 ---
 import * as stylex from '@stylexjs/stylex';
-import { Info, Mail, MailCheck, MailClock, MailExclamationPoint, Phone } from '@lucide/astro';
+import {
+  Info,
+  Mail,
+  MailCheck,
+  MailClock,
+  MailExclamationPoint,
+  Phone,
+  UserX,
+} from '@lucide/astro';
 import { Option } from 'effect';
 import parsePhoneNumber from 'libphonenumber-js/max';
 import AdminHeader from '../../components/AdminHeader.astro';
 import Site from '../../layouts/Site.astro';
-import { currentAdmin } from '../../lib/admin-session';
+import { currentAdmin, ERASURE_PATH } from '../../lib/admin-session';
 import { VARIANT_LABELS } from '../../lib/experiment';
 import { loadMessages, MAX_NOTIFY_ATTEMPTS, type StoredMessage } from '../../lib/messages';
 import { notifyConfig, runDb } from '../../lib/runtime';
@@ -160,6 +168,18 @@ function notification(message: StoredMessage) {
                       {status.label}
                     </span>
                   )}
+                  <a
+                    href={`${ERASURE_PATH}?q=${encodeURIComponent(message.email)}`}
+                    {...stylex.attrs(base.element, base.link, s.inlineLink, inbox.erase)}
+                  >
+                    <UserX
+                      {...stylex.attrs(base.element, base.icon)}
+                      size={14}
+                      stroke-width={1.5}
+                      aria-hidden="true"
+                    />
+                    Effacer les données de cette personne
+                  </a>
                 </div>
               </article>
             </li>

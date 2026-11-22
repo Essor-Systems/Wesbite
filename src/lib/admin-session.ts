@@ -28,5 +28,11 @@ export async function currentAdmin(request: Request): Promise<Option.Option<Admi
 /** Shown when a request reaches /admin without a valid Access token. */
 export const LOGIN_PATH = '/admin/login';
 
+/** The RGPD erasure page. */
+export const ERASURE_PATH = '/admin/donnees';
+
+/** The only admin pages that accept a form post. */
+export const ADMIN_FORM_PATHS: ReadonlySet<string> = new Set([ERASURE_PATH]);
+
 /** Cloudflare Access serves this path on every domain it protects. */
 export const ACCESS_LOGOUT_PATH = '/cdn-cgi/access/logout';

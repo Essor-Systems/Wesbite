@@ -1,0 +1,277 @@
+---
+import * as stylex from '@stylexjs/stylex';
+import { CircleCheck, Eraser, UserSearch } from '@lucide/astro';
+import { Option } from 'effect';
+import AdminHeader from '../../components/AdminHeader.astro';
+import Site from '../../layouts/Site.astro';
+import { currentAdmin, ERASURE_PATH } from '../../lib/admin-session';
+import {
+  erasePersonData,
+  findPersonData,
+  loadErasure,
+  loadErasures,
+  parsePersonQuery,
+} from '../../lib/erasure';
+import { readLimitedText } from '../../lib/http';
+import { runDb } from '../../lib/runtime';
+import { admin, erasure, inbox } from '../../styles/admin.stylex';
+import { base } from '../../styles/base.stylex';
+import { s } from '../../styles/site.stylex';
+
+export const prerender = false;
+
+// Second check, as on the other admin pages. The middleware has already checked that a post
+// comes from this site.
+const session = await currentAdmin(Astro.request);
+if (Option.isNone(session)) return new Response('Forbidden', { status: 403 });
+
+if (Astro.request.method === 'POST') {
+  const form = new URLSearchParams(await readLimitedText(Astro.request, 4096).catch(() => ''));
+  const query = parsePersonQuery(form.get('q'));
+  if (!query || form.get('confirm') !== 'yes') {
+    return new Response('Bad Request', { status: 400 });
+  }
+  const done = await runDb(erasePersonData(query, session.value.email));
+  return Astro.redirect(`${ERASURE_PATH}?effacement=${done.id}`, 303);
+}
+
+const input = Astro.url.searchParams.get('q')?.trim() ?? '';
+const query = parsePersonQuery(input);
+const found = query ? await runDb(findPersonData(query)) : undefined;
+const erasureId = Number(Astro.url.searchParams.get('effacement'));
+const done =
+  Number.isSafeInteger(erasureId) && erasureId > 0
+    ? Option.getOrUndefined(await runDb(loadErasure(erasureId)))
+    : undefined;
+const history = await runDb(loadErasures());
+
+const dateTime = new Intl.DateTimeFormat('fr-FR', {
+  dateStyle: 'long',
+  timeStyle: 'short',
+  timeZone: 'Europe/Paris',
+});
+const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
+const nothingFound = found && found.messages.length === 0 && found.events === 0;
+---
+
+<Site
+  title="Données personnelles — Administration Essor Systems"
+  description="Espace d’administration."
+  nav={false}
+  noindex
+>
+  <div {...stylex.attrs(base.element, admin.shell)}>
+    <AdminHeader
+      title="Données personnelles"
+      subtitle="Demandes d’effacement (article 17 du RGPD)"
+      identity={session.value}
+      current="erasure"
+    />
+
+    {done && (
+      <div {...stylex.attrs(base.element, inbox.banner)} role="status">
+        <CircleCheck
+          {...stylex.attrs(base.element, base.icon)}
+          size={18}
+          stroke-width={1.5}
+          aria-hidden="true"
+        />
+        <div {...stylex.attrs(base.element)}>
+          <p {...stylex.attrs(base.element, base.text)}>
+            Effacement terminé : {plural(done.messages_deleted, 'message')} et{' '}
+            {plural(done.events_deleted, 'événement')} de mesure supprimés du site.
+          </p>
+          <p {...stylex.attrs(base.element, base.text)}>Il reste à :</p>
+          <ul {...stylex.attrs(base.element, erasure.steps)}>
+            <li {...stylex.attrs(base.element)}>
+              supprimer les courriels échangés avec cette personne dans la messagerie
+              contact@essorsystems.com, et ses coordonnées partout où vous les avez recopiées ;
+            </li>
+            <li {...stylex.attrs(base.element)}>
+              lui confirmer l’effacement, au plus tard un mois après sa demande.
+            </li>
+          </ul>
+          <p {...stylex.attrs(base.element, base.text, admin.muted)}>
+            Les sauvegardes automatiques de la base (Time Travel de Cloudflare D1) s’effacent
+            d’elles-mêmes sous 30 jours.
+          </p>
+        </div>
+      </div>
+    )}
+
+    <p {...stylex.attrs(base.element, base.text, erasure.intro)}>
+      Quand une personne demande l’effacement de ses données, saisissez l’adresse électronique ou le
+      numéro de téléphone qu’elle nous a donné, ou un identifiant de message, de visite ou de
+      navigateur. La recherche montre ce qui sera supprimé : ses messages, et toute la mesure
+      d’audience des visites et des navigateurs liés à ces messages. Rien n’est supprimé avant votre
+      confirmation.
+    </p>
+
+    <form
+      method="GET"
+      action={ERASURE_PATH}
+      role="search"
+      {...stylex.attrs(base.element, erasure.search)}
+    >
+      <label for="q" {...stylex.attrs(base.element, erasure.field)}>
+        Personne concernée
+        <input
+          id="q"
+          name="q"
+          type="search"
+          required
+          maxlength="254"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="camille@exemple.fr, 06 12 34 56 78 ou identifiant"
+          value={input}
+          aria-describedby={input && !query ? 'q-error' : undefined}
+          {...stylex.attrs(base.element, base.control, s.input)}
+        />
+      </label>
+      <button type="submit" {...stylex.attrs(base.element, base.control, base.button, s.button)}>
+        <UserSearch
+          {...stylex.attrs(base.element, base.icon)}
+          size={16}
+          stroke-width={1.5}
+          aria-hidden="true"
+        />
+        Rechercher
+      </button>
+    </form>
+
+    {input && !query && (
+      <p id="q-error" role="alert" {...stylex.attrs(base.element, base.text, s.message)}>
+        Saisissez une adresse électronique, un numéro de téléphone ou un identifiant (UUID).
+      </p>
+    )}
+
+    {query && found && (
+      <section
+        aria-labelledby="found-title"
+        {...stylex.attrs(base.element, admin.panel, admin.section)}
+      >
+        <h2 id="found-title" {...stylex.attrs(base.element, base.text, admin.panelTitle)}>
+          Données trouvées pour « {input} »
+        </h2>
+        {nothingFound ? (
+          <p {...stylex.attrs(base.element, base.text, admin.muted)}>
+            Aucune donnée liée à cette personne n’est enregistrée par le site. Vérifiez tout de même
+            la messagerie contact@essorsystems.com.
+          </p>
+        ) : (
+          <>
+            <div {...stylex.attrs(base.element, erasure.summary)}>
+              <p {...stylex.attrs(base.element, base.text)}>
+                {plural(found.messages.length, 'message')} de contact
+              </p>
+              <p {...stylex.attrs(base.element, base.text)}>
+                {plural(found.events, 'événement')} de mesure d’audience, venant de{' '}
+                {plural(found.browsers, 'navigateur')}
+              </p>
+            </div>
+            {found.messages.length > 0 && (
+              <ul {...stylex.attrs(base.element, erasure.found)}>
+                {found.messages.map((message) => (
+                  <li {...stylex.attrs(base.element, erasure.foundItem)}>
+                    <strong {...stylex.attrs(base.element)}>
+                      {message.name} · {message.company}
+                    </strong>
+                    <br />
+                    <span {...stylex.attrs(base.element, admin.muted)}>
+                      {message.email} · {message.phone} · {dateTime.format(message.created_at)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form method="POST" action={ERASURE_PATH} {...stylex.attrs(base.element)}>
+              <input
+                type="hidden"
+                name="q"
+                value={input}
+                {...stylex.attrs(base.element, base.control)}
+              />
+              <label for="confirm" {...stylex.attrs(base.element, erasure.confirm)}>
+                <input
+                  id="confirm"
+                  name="confirm"
+                  type="checkbox"
+                  value="yes"
+                  required
+                  {...stylex.attrs(base.element, base.control, erasure.checkbox)}
+                />
+                Je confirme que cette personne a demandé l’effacement de ses données. La suppression
+                est définitive.
+              </label>
+              <button
+                type="submit"
+                {...stylex.attrs(base.element, base.control, base.button, s.button)}
+              >
+                <Eraser
+                  {...stylex.attrs(base.element, base.icon)}
+                  size={16}
+                  stroke-width={1.5}
+                  aria-hidden="true"
+                />
+                Effacer définitivement
+              </button>
+            </form>
+          </>
+        )}
+      </section>
+    )}
+
+    <section aria-labelledby="history-title" {...stylex.attrs(base.element, admin.section)}>
+      <h2 id="history-title" {...stylex.attrs(base.element, base.text, admin.sectionTitle)}>
+        Effacements réalisés
+      </h2>
+      <p {...stylex.attrs(base.element, base.text, admin.muted, erasure.intro)}>
+        Ce registre prouve que les demandes ont été traitées. Il ne contient rien sur les personnes
+        concernées.
+      </p>
+      {history.length === 0 ? (
+        <p {...stylex.attrs(base.element, base.text, admin.empty)}>
+          Aucun effacement pour l’instant.
+        </p>
+      ) : (
+        <div {...stylex.attrs(base.element, admin.tableWrap)}>
+          <table {...stylex.attrs(base.element, admin.table)}>
+            <thead {...stylex.attrs(base.element)}>
+              <tr {...stylex.attrs(base.element)}>
+                <th scope="col" {...stylex.attrs(base.element, admin.th)}>
+                  Date
+                </th>
+                <th scope="col" {...stylex.attrs(base.element, admin.th)}>
+                  Par
+                </th>
+                <th scope="col" {...stylex.attrs(base.element, admin.th, admin.numeric)}>
+                  Messages
+                </th>
+                <th scope="col" {...stylex.attrs(base.element, admin.th, admin.numeric)}>
+                  Événements
+                </th>
+              </tr>
+            </thead>
+            <tbody {...stylex.attrs(base.element)}>
+              {history.map((row) => (
+                <tr {...stylex.attrs(base.element)}>
+                  <td {...stylex.attrs(base.element, admin.td)}>
+                    {dateTime.format(row.created_at)}
+                  </td>
+                  <td {...stylex.attrs(base.element, admin.td)}>{row.admin}</td>
+                  <td {...stylex.attrs(base.element, admin.td, admin.numeric)}>
+                    {row.messages_deleted}
+                  </td>
+                  <td {...stylex.attrs(base.element, admin.td, admin.numeric)}>
+                    {row.events_deleted}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  </div>
+</Site>
