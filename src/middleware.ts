@@ -1,6 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import { Option } from 'effect';
-import { currentAdmin, LOGIN_PATH } from './lib/admin-session';
+import { ADMIN_FORM_PATHS, currentAdmin, LOGIN_PATH } from './lib/admin-session';
 import {
   EXPERIMENT_COOKIE_MAX_AGE,
   isUuid,
@@ -9,6 +9,7 @@ import {
   VARIANT_COOKIE,
   VISITOR_COOKIE,
 } from './lib/experiment';
+import { isAllowedOrigin } from './lib/http';
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const { request, url, cookies } = context;
@@ -44,9 +45,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
   }
 
   if (path === '/admin' || path.startsWith('/admin/')) {
-    // The dashboard only reads data, so nothing under /admin accepts a form post.
-    if (request.method !== 'GET' && request.method !== 'HEAD') {
-      return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+    // Only the erasure page accepts a form post, and only from the site itself: the Access
+    // cookie would otherwise let another site submit it on behalf of a signed-in admin.
+    const methods = ADMIN_FORM_PATHS.has(path) ? ['GET', 'HEAD', 'POST'] : ['GET', 'HEAD'];
+    if (!methods.includes(request.method)) {
+      return new Response('Method Not Allowed', {
+        status: 405,
+        headers: { Allow: methods.join(', ') },
+      });
+    }
+    if (request.method === 'POST' && !isAllowedOrigin(request, context.site?.origin)) {
+      return new Response('Forbidden', { status: 403 });
     }
     // First check: Cloudflare Access must have signed this request for an @essorsystems.com
     // address or a member of the Cloudflare account. Each admin page verifies the token again before it reads any data.

@@ -4,12 +4,13 @@ import { Clock, MousePointerClick, Trophy } from '@lucide/astro';
 import { Option } from 'effect';
 import AdminHeader from '../../components/AdminHeader.astro';
 import Site from '../../layouts/Site.astro';
-import { currentAdmin } from '../../lib/admin-session';
+import { currentAdmin, ERASURE_PATH } from '../../lib/admin-session';
 import { loadReport } from '../../lib/analytics';
 import { VARIANTS, VARIANT_LABELS, type Variant } from '../../lib/experiment';
 import { runDb } from '../../lib/runtime';
 import { admin } from '../../styles/admin.stylex';
 import { base } from '../../styles/base.stylex';
+import { s } from '../../styles/site.stylex';
 
 export const prerender = false;
 
@@ -287,7 +288,13 @@ const countFor = (variant: Variant, type: string) =>
                     {eventDetail(entry.type, entry.target, entry.value)}
                   </td>
                   <td {...stylex.attrs(base.element, admin.td, admin.code)}>
-                    {entry.visit_id.slice(0, 8)}
+                    <a
+                      href={`${ERASURE_PATH}?q=${entry.visit_id}`}
+                      title={`Données de la visite ${entry.visit_id}`}
+                      {...stylex.attrs(base.element, base.link, s.inlineLink)}
+                    >
+                      {entry.visit_id.slice(0, 8)}
+                    </a>
                   </td>
                 </tr>
               ))}

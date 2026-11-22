@@ -209,4 +209,46 @@ export const inbox = stylex.create({
     lineHeight: 1.6,
     backgroundColor: colors.soft,
   },
+  erase: { display: 'inline-flex', alignItems: 'center', gap: 5, marginInlineStart: 'auto' },
+});
+
+export const erasure = stylex.create({
+  intro: { maxWidth: 720, marginBottom: 28, color: colors.muted, fontSize: 14, lineHeight: 1.7 },
+  search: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+    gap: 10,
+    marginBottom: 36,
+  },
+  field: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 7,
+    flexGrow: 1,
+    flexBasis: 320,
+    fontSize: 13,
+    fontWeight: 600,
+  },
+  hint: { color: colors.muted, fontSize: 12.5, fontWeight: 400, lineHeight: 1.5 },
+  summary: { display: 'grid', gap: 6, marginBlock: 14, fontSize: 14, lineHeight: 1.6 },
+  found: { listStyle: 'none', margin: 0, marginTop: 14, padding: 0, display: 'grid', gap: 8 },
+  foundItem: {
+    padding: '10px 14px',
+    borderRadius: 8,
+    backgroundColor: colors.soft,
+    fontSize: 14,
+    lineHeight: 1.5,
+    overflowWrap: 'anywhere',
+  },
+  confirm: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginBlock: 20,
+    fontSize: 14,
+    lineHeight: 1.6,
+  },
+  checkbox: { width: 18, height: 18, marginTop: 3, flexShrink: 0, accentColor: colors.button },
+  steps: { margin: 0, marginTop: 6, paddingInlineStart: 20, display: 'grid', gap: 4 },
 });
