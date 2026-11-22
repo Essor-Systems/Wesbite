@@ -31,4 +31,26 @@
       "migrations_dir": "migrations",
     },
   ],
+  // Worker Previews (`wrangler preview`, run by Workers Builds for every branch other than main)
+  // do not inherit bindings or vars, so each is repeated here. Previews use their own empty
+  // database, essor-analytics-preview, never the production one. It was created by running the SQL
+  // of migrations/*.sql by hand and recording them in its d1_migrations table, so run each new
+  // migration against it the same way. The Access values are public identifiers, and a preview URL is
+  // not behind the Access application, so /admin redirects to /admin/login there. Cron triggers
+  // do not run in previews, so failed notifications are not retried and data past its retention
+  // is not deleted there.
+  "previews": {
+    "vars": {
+      "CF_ACCESS_TEAM_DOMAIN": "malix-labs.cloudflareaccess.com",
+      "CF_ACCESS_AUD": "7605ccad426e7da2259659f54654ef1128aa834a7d4418d4e455c23db0d56dc6",
+      "CF_ACCESS_MEMBER_IDP": "726904b3-ef07-4152-9dba-8fe4ad73ea93",
+      "CONTACT_FROM_EMAIL": "site@essorsystems.com",
+    },
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_id": "1751d3c8-9964-46e0-a007-2e2062d403a4",
+      },
+    ],
+  },
 }
