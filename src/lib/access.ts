@@ -1,7 +1,7 @@
 import { Effect, Option } from 'effect';
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 
-/** Only Google Workspace accounts on this domain may open /admin. */
+/** Only addresses on this domain may open /admin. */
 export const ADMIN_DOMAIN = 'essorsystems.com';
 /** Cloudflare Access adds this header to every request it lets through. */
 export const ACCESS_JWT_HEADER = 'cf-access-jwt-assertion';
@@ -65,4 +65,19 @@ export function verifyAccessToken(
     const email = typeof payload['email'] === 'string' ? payload['email'].toLowerCase() : '';
     return isAdminEmail(email) ? Option.some<Admin>({ email }) : Option.none<Admin>();
   }).pipe(Effect.catch(() => Effect.succeed(Option.none<Admin>())));
+}
+
+export type LoginState = 'elsewhere' | 'access-missing' | 'unverified';
+
+/**
+ * What the sign-in page can offer. Access sits only in front of the public domain, and only
+ * requests it let through carry its token header or `CF_Authorization` cookie. Its logout path,
+ * used to switch accounts, exists only then.
+ */
+export function loginState(request: Request, site: URL): LoginState {
+  if (new URL(request.url).origin !== site.origin) return 'elsewhere';
+  const cookies = request.headers.get('cookie') ?? '';
+  const fromAccess =
+    request.headers.has(ACCESS_JWT_HEADER) || /(?:^|;\s*)CF_Authorization=/.test(cookies);
+  return fromAccess ? 'unverified' : 'access-missing';
 }

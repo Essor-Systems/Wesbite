@@ -1,16 +1,23 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "essorsystems",
+  // Cloudflare Workers Builds deploys the "wesbite" Worker from the main branch.
+  "name": "wesbite",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
-  // Local development needs no ID. Before deploying, run `bunx wrangler d1 create essor-analytics`
-  // and add the printed "database_id" to this entry.
-  // /admin is protected by Cloudflare Access. The Worker checks the Access token itself as well,
-  // so it needs the team domain (Zero Trust > Settings > Team name) and the application's
-  // Audience (AUD) tag (Access > Applications > the admin application > Overview).
-  "vars": { "CF_ACCESS_TEAM_DOMAIN": "", "CF_ACCESS_AUD": "" },
+  // /admin is protected by the Cloudflare Access application "Essor Systems admin". The Worker
+  // checks the Access token itself as well, against this team domain and the application's
+  // Audience (AUD) tag. Neither value is secret.
+  "vars": {
+    "CF_ACCESS_TEAM_DOMAIN": "malix-labs.cloudflareaccess.com",
+    "CF_ACCESS_AUD": "7605ccad426e7da2259659f54654ef1128aa834a7d4418d4e455c23db0d56dc6",
+  },
   "d1_databases": [
-    { "binding": "DB", "database_name": "essor-analytics", "migrations_dir": "migrations" },
+    {
+      "binding": "DB",
+      "database_name": "essor-analytics",
+      "database_id": "a6053d3b-83d3-469a-a2e0-edeac090a729",
+      "migrations_dir": "migrations",
+    },
   ],
 }

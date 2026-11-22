@@ -3,6 +3,7 @@ import { Effect, Option } from 'effect';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import {
   isAdminEmail,
+  loginState,
   normalizeTeamDomain,
   verifyAccessToken,
   type AccessConfig,
@@ -89,5 +90,37 @@ describe('Cloudflare Access verification', () => {
     expect(isAdminEmail('oscar@essorsystems.com')).toBe(true);
     expect(isAdminEmail('@essorsystems.com')).toBe(false);
     expect(isAdminEmail('oscar@sub.essorsystems.com')).toBe(false);
+  });
+});
+
+describe('admin sign-in page state', () => {
+  const site = new URL('https://essorsystems.com');
+  const request = (url: string, headers: Record<string, string> = {}) =>
+    new Request(url, { headers });
+
+  test('offers the public sign-in link away from the public domain', () => {
+    expect(loginState(request('http://localhost:4321/admin/login'), site)).toBe('elsewhere');
+  });
+
+  test('says Access is missing when the request did not come through it', () => {
+    expect(loginState(request('https://essorsystems.com/admin/login'), site)).toBe(
+      'access-missing',
+    );
+    expect(
+      loginState(
+        request('https://essorsystems.com/admin/login', { cookie: 'x_CF_Authorization=1' }),
+        site,
+      ),
+    ).toBe('access-missing');
+  });
+
+  test('offers to switch accounts only after Access let the request through', () => {
+    const url = 'https://essorsystems.com/admin/login';
+    expect(loginState(request(url, { 'cf-access-jwt-assertion': 'token' }), site)).toBe(
+      'unverified',
+    );
+    expect(loginState(request(url, { cookie: 'a=1; CF_Authorization=token' }), site)).toBe(
+      'unverified',
+    );
   });
 });

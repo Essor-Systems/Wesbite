@@ -36,31 +36,29 @@ The browser reports page views, link clicks, scroll depth, active time, form sta
 
 `/admin` ranks the versions by successful form submissions per visit and by average active time per visit. It shows whether the difference in submission rate is statistically significant, event counts per version, and the latest 100 events.
 
-Only `@essorsystems.com` Google Workspace accounts can open it. [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/self-hosted-public-app/) handles sign-in, so the site stores no passwords; account recovery and two-step verification are Google's.
+Only `@essorsystems.com` addresses can open it. [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/self-hosted-public-app/) handles sign-in, so the site stores no passwords. Access emails a one-time code to the address you enter; Google Workspace sign-in can be added as a second login method.
 
 Access is checked twice. Cloudflare Access stops unauthenticated visitors before they reach the Worker. The Worker then verifies the `Cf-Access-Jwt-Assertion` token on every `/admin` request, in the middleware and again in the page: the signature against the team's public keys, the issuer, the application audience, the expiry, and the `@essorsystems.com` address. This keeps the dashboard closed if Access is misconfigured or the Worker is reached another way, such as its `workers.dev` URL. `/admin` accepts only `GET` requests.
 
-### Set up Cloudflare Access
+### Cloudflare Access
 
-1. In [Cloudflare One](https://one.dash.cloudflare.com/), note the team domain, `<team>.cloudflareaccess.com`, under **Settings > Team name and domain**.
-2. Under **Integrations > Identity providers**, add **Google Workspace** for `essorsystems.com`. It needs an OAuth client from the Google Cloud console; Cloudflare's form shows the redirect URL to register.
-3. Under **Access controls > Applications**, add a **self-hosted** application for `essorsystems.com/admin`. Give it one **Allow** policy: _Include_ > _Emails ending in_ > `@essorsystems.com`. Under login methods, keep only Google Workspace.
-4. Copy the application's **Audience (AUD) tag**. Set it and the team domain as `CF_ACCESS_AUD` and `CF_ACCESS_TEAM_DOMAIN` in `wrangler.jsonc`, then deploy.
+The Access application **Essor Systems admin** protects `essorsystems.com/admin` for the team `malix-labs.cloudflareaccess.com`. Its one policy allows addresses ending in `@essorsystems.com`, and sign-in uses a one-time code that Access emails to that address. `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` in `wrangler.jsonc` must match the team domain and the application's Audience (AUD) tag.
 
-Sign out with the button on the dashboard, which opens `/cdn-cgi/access/logout`. A request that reaches `/admin` without a valid Access token, such as on `localhost` or before Access is set up, is redirected to `/admin/login`. That page reads no data: it links to the Google sign-in on the public domain and explains what is missing.
+To add Google Workspace sign-in later, create an OAuth client from an `@essorsystems.com` account in the Google Cloud console, add it under Zero Trust **Integrations > Identity providers**, and allow it in the application's login methods.
+
+Sign out with the button on the dashboard, which opens `/cdn-cgi/access/logout`. A request that reaches `/admin` without a valid Access token, such as on `localhost` or before Access is set up, is redirected to `/admin/login`. That page reads no data: it links to the sign-in on the public domain and explains what is missing. Its "Changer de compte" link, which opens the Access logout, appears only on requests that came through Access.
 
 ## Deploy to Cloudflare
 
 ```sh
 bunx wrangler login
-bunx wrangler d1 create essor-analytics   # add the printed database_id to wrangler.jsonc
 bun run db:migrate:remote
 bunx wrangler secret put RESEND_API_KEY
 bunx wrangler secret put CONTACT_FROM_EMAIL
 bun run deploy
 ```
 
-Then attach the `essorsystems.com` domain to the Worker in the Cloudflare dashboard and set up Cloudflare Access as described above. If you change the public domain, update `site` and `security.allowedDomains` in `astro.config.ts` before rebuilding. Run `bun run db:migrate:remote` again whenever a file is added to `migrations/`.
+Cloudflare Workers Builds also deploys the `wesbite` Worker automatically on every push to `main`. If you change the public domain, update `site` and `security.allowedDomains` in `astro.config.ts` before rebuilding. Run `bun run db:migrate:remote` again whenever a file is added to `migrations/`.
 
 ## Check the implementation
 
