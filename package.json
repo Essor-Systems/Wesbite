@@ -8,12 +8,15 @@
     "preview": "vite preview --host 0.0.0.0",
     "check": "tsc --noEmit",
     "test": "bun test",
+    "build:preview": "CLOUDFLARE_ENV=preview vite build",
     "deploy": "vite build && wrangler deploy",
+    "deploy:preview": "bun run build:preview && wrangler deploy",
     "cf-typegen": "wrangler types src/worker-configuration.d.ts --env-file .env.example --strict-vars false",
     "db:generate": "bun scripts/generate-migration.ts",
     "db:check": "bun scripts/check-schema.ts",
     "db:migrate": "wrangler d1 migrations apply essor-analytics --local",
     "db:migrate:remote": "wrangler d1 migrations apply essor-analytics --remote",
+    "db:migrate:preview": "wrangler d1 migrations apply essor-analytics-preview --remote --env preview",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "lint": "oxlint --deny-warnings",
@@ -52,6 +55,6 @@
   },
   "lint-staged": {
     "*": "oxfmt --no-error-on-unmatched-pattern",
-    "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}": "oxlint --deny-warnings"
+    "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}": "oxlint --deny-warnings --no-error-on-unmatched-pattern"
   }
 }

@@ -112,17 +112,34 @@ To add Google Workspace sign-in later, create an OAuth client from an `@essorsys
 
 Sign out with the button on the dashboard, which opens `/cdn-cgi/access/logout`. A request that reaches `/admin` without a valid Access token, such as on `localhost` or before Access is set up, is redirected to `/admin/login`. That page reads no data: it links to the sign-in on the public domain and explains what is missing. Its "Changer de compte" link, which opens the Access logout, appears only on requests that came through Access.
 
+## Environments
+
+Only two environments are deployed. Every other branch is tested on localhost with `bun run dev`.
+
+|                | Production                  | Preview                                  |
+| -------------- | --------------------------- | ---------------------------------------- |
+| Worker         | `wesbite`                   | `wesbite-preview`                        |
+| Deployed from  | `main`                      | `preview`                                |
+| Database       | `essor-analytics`           | `essor-analytics-preview` (no real data) |
+| Build command  | `bun run build`             | `bun run build:preview`                  |
+| Deploy command | `npx wrangler deploy`       | `npx wrangler deploy`                    |
+| Migrations     | `bun run db:migrate:remote` | `bun run db:migrate:preview`             |
+
+Both are built by Cloudflare Workers Builds. Builds for other branches are turned off. The preview Worker is the `env.preview` block of `wrangler.jsonc`: it does not inherit vars, bindings or triggers, so each is repeated there, and `CLOUDFLARE_ENV=preview` makes `vite build` use it.
+
+To try a change on Cloudflare before it reaches production, fast-forward `preview` to the branch (`git push origin my-branch:preview --force-with-lease`), wait for the `wesbite-preview` build, then open a pull request to `main` as usual. The preview database never holds real data: do not copy production data into it.
+
 ## Deploy to Cloudflare
 
-Cloudflare Workers Builds deploys the `wesbite` Worker automatically on every push to `main`. To deploy by hand from an account with access to Essor Systems:
+To deploy by hand from an account with access to Essor Systems:
 
 ```sh
 bunx wrangler login
-bun run db:migrate:remote
-bun run deploy
+bun run db:migrate:remote   # or db:migrate:preview
+bun run deploy              # or deploy:preview
 ```
 
-Apply new migrations to the production database before merging the code that uses them. `vite build` writes the deployable Worker to `dist/server` and a redirect in `.wrangler/deploy/config.json`, so `wrangler deploy` needs no flags. If you change the public domain, update `SITE_ORIGIN` and `TRUSTED_ORIGINS` in `src/shared/site.ts`.
+Apply new migrations to a database before the code that uses them reaches its Worker. `vite build` writes the deployable Worker to `dist/server` and a redirect in `.wrangler/deploy/config.json`, so `wrangler deploy` needs no flags, but it deploys whichever environment was built last. If you change the public domain, update `SITE_ORIGIN` and `TRUSTED_ORIGINS` in `src/shared/site.ts`.
 
 After changing `wrangler.jsonc`, run `bun run cf-typegen` to refresh `src/worker-configuration.d.ts`.
 
