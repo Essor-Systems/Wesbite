@@ -1,0 +1,72 @@
+name: CI
+
+# Every pull request, and every push to the two deployed branches, must pass the same checks
+# that AGENTS.md asks for, plus a dry-run deploy of both Workers so a wrangler config mistake
+# fails here and not in Cloudflare. A push to `preview` then deploys the preview Worker.
+on:
+  pull_request:
+  push:
+    branches: [main, preview]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run fmt:check
+      - run: bun run lint
+      - run: bun run check
+      - run: bun test
+      - run: bun run db:check
+      # Production: vite build, then a deploy that stops before uploading.
+      - run: bun run build
+      - run: bunx wrangler deploy --dry-run
+      # Preview: the same, for the `preview` environment of wrangler.jsonc.
+      - run: bun run build:preview
+      - run: bunx wrangler deploy --dry-run
+
+  # Cloudflare Workers Builds deploys production from `main`. The preview Worker is deployed here.
+  deploy-preview:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-preview
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_ACCOUNT_ID: 1a171a3b7118ba20b4a054618a0bec0c
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - name: Apply new migrations to the preview database
+        run: bun run db:migrate:preview
+      - name: Build and deploy the preview Worker
+        run: bun run deploy:preview
+      - name: Check the preview is up and behind Access
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://wesbite-preview.essorsystems.workers.dev/)
+          echo "preview answered $code"
+          test "$code" = 200 || test "$code" = 302

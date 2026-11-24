@@ -35,15 +35,16 @@
   // branch by its own Workers Builds connection (build command `bun run build:preview`). It does
   // not inherit vars, bindings or triggers, so each is repeated, and it has its own database,
   // essor-analytics-preview, never the production one. Other branches are not deployed: test them
-  // on localhost. The Access values are public identifiers. The preview URL is not behind the
-  // Access application unless its hostname is added to it, so /admin redirects to /admin/login.
+  // on localhost. The Access values are public identifiers. The preview's workers.dev URL has its
+  // own Access application, so its CF_ACCESS_AUD is that application's Audience (AUD) tag, not
+  // production's.
   "env": {
     "preview": {
       "name": "wesbite-preview",
       "triggers": { "crons": ["*/15 * * * *"] },
       "vars": {
         "CF_ACCESS_TEAM_DOMAIN": "malix-labs.cloudflareaccess.com",
-        "CF_ACCESS_AUD": "7605ccad426e7da2259659f54654ef1128aa834a7d4418d4e455c23db0d56dc6",
+        "CF_ACCESS_AUD": "f80ae4a0e0c2cdddac798ad8ddf02e4d45f689515ae3f26e118878327c2dd4bc",
         "CF_ACCESS_MEMBER_IDP": "726904b3-ef07-4152-9dba-8fe4ad73ea93",
         "CONTACT_FROM_EMAIL": "site@essorsystems.com",
       },
