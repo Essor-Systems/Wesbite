@@ -127,6 +127,8 @@ Only two environments are deployed. Every other branch is tested on localhost wi
 
 Both are built by Cloudflare Workers Builds. Builds for other branches are turned off. The preview Worker is the `env.preview` block of `wrangler.jsonc`: it does not inherit vars, bindings or triggers, so each is repeated there, and `CLOUDFLARE_ENV=preview` makes `vite build` use it. `vite.config.ts` sets that variable itself when Workers Builds reports `WORKERS_CI_BRANCH=preview`, so the preview Worker builds correctly even if its dashboard build command is plain `bun run build`.
 
+GitHub Actions (`.github/workflows/ci.yml`) runs the format, lint, type, test, schema and build checks, plus a dry-run deploy of both Workers, on every pull request and every push to `main` or `preview`. A push to `preview` also applies new migrations to `essor-analytics-preview` and deploys `wesbite-preview` with the repository secret `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, D1: Edit, Account Settings: Read, Essor Systems only). Production is still deployed by Cloudflare Workers Builds from `main`; the preview Worker has no Git connection in Cloudflare.
+
 To try a change on Cloudflare before it reaches production, fast-forward `preview` to the branch (`git push origin my-branch:preview --force-with-lease`), wait for the `wesbite-preview` build, then open a pull request to `main` as usual. The preview database never holds real data: do not copy production data into it.
 
 ## Deploy to Cloudflare
