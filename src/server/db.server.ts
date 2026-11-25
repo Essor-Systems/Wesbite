@@ -8,7 +8,7 @@ export type DatabaseError = EffectDrizzleQueryError;
 
 /**
  * The Drizzle database. Its queries are Effects: `yield* db.select().from(table)`.
- * Production runs on Cloudflare D1; tests provide an in-memory SQLite database with the same shape.
+ * It runs on Cloudflare D1.
  */
 export class Database extends Context.Service<Database, SQLiteD1Drizzle.EffectSQLiteD1Database>()(
   'essor/Database',

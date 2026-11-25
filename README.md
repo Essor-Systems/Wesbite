@@ -4,7 +4,7 @@ French agency website for transport and logistics companies. It runs on Cloudfla
 
 - **UI:** [SolidJS 2](https://github.com/solidjs/solid) rendered by [TanStack Start](https://tanstack.com/start) (Router, server functions, middleware), with [TanStack Query](https://tanstack.com/query) for the admin dashboard.
 - **Styling:** [StyleX](https://stylexjs.com), icons from [Lucide](https://lucide.dev).
-- **Server:** [Effect](https://effect.website) v4 services and layers. Errors are typed, time comes from Effect's `Clock`, and every service is tested against in-memory SQLite.
+- **Server:** [Effect](https://effect.website) v4 services and layers. Errors are typed, time comes from Effect's `Clock`.
 - **Database:** [Drizzle ORM](https://orm.drizzle.team) 1.0 with its Effect driver for D1. The schema is in `src/server/db/schema.ts`.
 - **Tooling:** Bun, Vite 8, TypeScript, Oxlint and Oxfmt.
 
@@ -41,10 +41,9 @@ src/
   styles/        StyleX modules
   start.ts       Global request middleware: CSRF check, admin response headers
   worker.ts      The Worker entry: TanStack's handler plus the cron trigger
-tests/           bun test, against in-memory SQLite with the real migrations
 ```
 
-Server code is built from Effect services, each with a `layer`: `Database` (Drizzle on D1), `Analytics`, `Messages`, `Erasures`, `AdminAccess` (Cloudflare Access), `Mailer` (the optional email binding) and `Background` (`waitUntil`). `src/server/runtime.server.ts` composes the layers once per isolate. Server functions call `runServer(program)`; tests build the same services over SQLite with a fake mailer.
+Server code is built from Effect services, each with a `layer`: `Database` (Drizzle on D1), `Analytics`, `Messages`, `Erasures`, `AdminAccess` (Cloudflare Access), `Mailer` (the optional email binding) and `Background` (`waitUntil`). `src/server/runtime.server.ts` composes the layers once per isolate. Server functions call `runServer(program)`.
 
 ### Database and migrations
 
@@ -114,7 +113,7 @@ Sign out with the button on the dashboard, which opens `/cdn-cgi/access/logout`.
 
 ## Environments
 
-Only two environments are deployed. Every other branch is tested on localhost with `bun run dev`.
+Only two environments are deployed. Every other branch is tried on localhost with `bun run dev`.
 
 |                | Production                  | Preview                                  |
 | -------------- | --------------------------- | ---------------------------------------- |
@@ -127,7 +126,7 @@ Only two environments are deployed. Every other branch is tested on localhost wi
 
 Both are built by Cloudflare Workers Builds. Builds for other branches are turned off. The preview Worker is the `env.preview` block of `wrangler.jsonc`: it does not inherit vars, bindings or triggers, so each is repeated there, and `CLOUDFLARE_ENV=preview` makes `vite build` use it. `vite.config.ts` sets that variable itself when Workers Builds reports `WORKERS_CI_BRANCH=preview`, so the preview Worker builds correctly even if its dashboard build command is plain `bun run build`.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the format, lint, type, test, schema and build checks, plus a dry-run deploy of both Workers, on every pull request and every push to `main` or `preview`. A push to `preview` also applies new migrations to `essor-analytics-preview` and deploys `wesbite-preview` with the repository secret `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, D1: Edit, Account Settings: Read, Essor Systems only). Production is still deployed by Cloudflare Workers Builds from `main`; the preview Worker has no Git connection in Cloudflare.
+GitHub Actions (`.github/workflows/ci.yml`) runs the format, lint, type, schema and build checks, plus a dry-run deploy of both Workers, on every pull request and every push to `main` or `preview`. A push to `preview` also applies new migrations to `essor-analytics-preview` and deploys `wesbite-preview` with the repository secret `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, D1: Edit, Account Settings: Read, Essor Systems only). Production is still deployed by Cloudflare Workers Builds from `main`; the preview Worker has no Git connection in Cloudflare.
 
 To try a change on Cloudflare before it reaches production, fast-forward `preview` to the branch (`git push origin my-branch:preview --force-with-lease`), wait for the `wesbite-preview` build, then open a pull request to `main` as usual. The preview database never holds real data: do not copy production data into it.
 
@@ -150,13 +149,12 @@ After changing `wrangler.jsonc`, run `bun run cf-typegen` to refresh `src/worker
 ```sh
 bun run fmt:check
 bun run lint
-bun test
 bun run check       # tsc --noEmit
 bun run db:check
 bun run build
 ```
 
-The tests run the D1 migrations and the Drizzle queries against in-memory SQLite. They cover the analytics rankings, event validation and caps, contact message storage and notification retries, erasure, the scheduled job, and the Cloudflare Access token checks. The notification tests use a fake email binding and never send live email. Once the binding is enabled, local development simulates it instead of sending live email.
+Once the email binding is enabled, local development simulates it instead of sending live email.
 
 `bun install` enables the pre-commit hook in `.githooks/pre-commit`. Before each commit, it formats staged files with Oxfmt, then runs Oxlint on staged JavaScript and TypeScript files. Run `bun run fmt` to format the project or `bun run lint:fix` to apply safe lint fixes.
 
