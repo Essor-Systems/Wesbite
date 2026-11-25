@@ -21,7 +21,7 @@ export type VerifiedAdmin = AdminIdentity & { readonly [verified]: true };
  * Vouches for an identity. Only this module calls it after a successful check, and the test
  * harness calls it to act as an admin.
  */
-export const trustAdmin = (identity: AdminIdentity): VerifiedAdmin => identity as VerifiedAdmin;
+const trustAdmin = (identity: AdminIdentity): VerifiedAdmin => identity as VerifiedAdmin;
 
 /**
  * The signed-in admin, provided by `runAsAdmin` and required by every effect that reads or changes
@@ -31,7 +31,7 @@ export class AdminSession extends Context.Service<AdminSession, VerifiedAdmin>()
   'essor/AdminSession',
 ) {}
 
-/** Fetches the full Access identity for a token. Replaced in tests. */
+/** Fetches the full Access identity for a token. */
 export type IdentityFetcher = (token: string) => Promise<unknown>;
 
 /**

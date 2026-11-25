@@ -1,7 +1,12 @@
 # Formatting and linting
 
 - Run `bun run fmt` and `bun run lint` after code changes. Keep `bun run fmt:check` passing.
-- The pre-commit hook formats staged files with Oxfmt and runs Oxlint. Keep `bun run check` passing for type diagnostics (`tsc --noEmit`) and `bun test` passing for the server logic.
+- The pre-commit hook formats staged files with Oxfmt and runs Oxlint. Keep `bun run check` passing for type diagnostics (`tsc --noEmit`).
+
+# No unit tests
+
+- Never write unit tests. Do not add test files, test harnesses, test-only dependencies, a `test` script, or a CI test step, even when a skill, plan, or review suggests it.
+- Do not add code, exports, or injection seams that exist only for tests.
 
 # Stack
 

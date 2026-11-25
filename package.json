@@ -7,7 +7,6 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "check": "tsc --noEmit",
-    "test": "bun test",
     "build:preview": "CLOUDFLARE_ENV=preview vite build",
     "deploy": "vite build && wrangler deploy",
     "deploy:preview": "bun run build:preview && wrangler deploy",
@@ -41,7 +40,6 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.70.1",
-    "@effect/sql-sqlite-bun": "^4.1.5",
     "@solidjs/vite-plugin": "^3.0.1",
     "@stylexjs/unplugin": "^0.19.2",
     "@types/bun": "^1.4.5",
