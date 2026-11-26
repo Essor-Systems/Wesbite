@@ -1,8 +1,9 @@
 name: CI
 
-# Every pull request, and every push to the two deployed branches, must pass the same checks
-# that AGENTS.md asks for, plus a dry-run deploy of both Workers so a wrangler config mistake
-# fails here and not in Cloudflare. A push to `preview` then deploys the preview Worker.
+# The only pipeline: nothing else deploys to Cloudflare. Every pull request, and every push to the
+# two deployed branches, must pass the same checks that AGENTS.md asks for, plus a dry-run deploy of
+# both Workers so a wrangler config mistake fails here. A push that passes then deploys: `main` to
+# production, `preview` to the preview Worker.
 on:
   pull_request:
   push:
@@ -11,9 +12,11 @@ on:
 permissions:
   contents: read
 
+# A newer push cancels an older pull request run. Runs on `main` and `preview` queue instead, so a
+# migration or deploy is never cut off halfway.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -39,18 +42,15 @@ jobs:
       - run: bun run build:preview
       - run: bunx wrangler deploy --dry-run
 
-  # Cloudflare Workers Builds deploys production from `main`. The preview Worker is deployed here.
-  deploy-preview:
+  deploy:
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/preview'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/preview')
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    concurrency:
-      group: deploy-preview
-      cancel-in-progress: false
     env:
       CLOUDFLARE_ACCOUNT_ID: 1a171a3b7118ba20b4a054618a0bec0c
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      MIGRATE_SCRIPT: ${{ github.ref == 'refs/heads/main' && 'db:migrate:remote' || 'db:migrate:preview' }}
+      DEPLOY_SCRIPT: ${{ github.ref == 'refs/heads/main' && 'deploy' || 'deploy:preview' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,11 +60,25 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
-      - name: Apply new migrations to the preview database
-        run: bun run db:migrate:preview
-      - name: Build and deploy the preview Worker
-        run: bun run deploy:preview
+      # Only these two steps see the token, which can change production.
+      - name: Apply new migrations to the database
+        run: bun run "$MIGRATE_SCRIPT"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Build and deploy the Worker
+        run: bun run "$DEPLOY_SCRIPT"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Check production is up and /admin is behind Access
+        if: github.ref == 'refs/heads/main'
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://essorsystems.com/)
+          echo "home answered $code"
+          test "$code" = 200
+          admin=$(curl -s -o /dev/null -w '%{redirect_url}' https://essorsystems.com/admin)
+          [[ "$admin" == https://malix-labs.cloudflareaccess.com/* ]]
       - name: Check the preview is up and behind Access
+        if: github.ref == 'refs/heads/preview'
         run: |
           code=$(curl -s -o /dev/null -w '%{http_code}' https://wesbite-preview.essorsystems.workers.dev/)
           echo "preview answered $code"

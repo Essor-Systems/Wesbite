@@ -115,24 +115,29 @@ Sign out with the button on the dashboard, which opens `/cdn-cgi/access/logout`.
 
 Only two environments are deployed. Every other branch is tried on localhost with `bun run dev`.
 
-|                | Production                  | Preview                                  |
-| -------------- | --------------------------- | ---------------------------------------- |
-| Worker         | `wesbite`                   | `wesbite-preview`                        |
-| Deployed from  | `main`                      | `preview`                                |
-| Database       | `essor-analytics`           | `essor-analytics-preview` (no real data) |
-| Build command  | `bun run build`             | `bun run build:preview`                  |
-| Deploy command | `npx wrangler deploy`       | `npx wrangler deploy`                    |
-| Migrations     | `bun run db:migrate:remote` | `bun run db:migrate:preview`             |
+|               | Production                  | Preview                                  |
+| ------------- | --------------------------- | ---------------------------------------- |
+| Worker        | `wesbite`                   | `wesbite-preview`                        |
+| Deployed from | `main`                      | `preview`                                |
+| Database      | `essor-analytics`           | `essor-analytics-preview` (no real data) |
+| Migrations    | `bun run db:migrate:remote` | `bun run db:migrate:preview`             |
+| Deploy        | `bun run deploy`            | `bun run deploy:preview`                 |
 
-Both are built by Cloudflare Workers Builds. Builds for other branches are turned off. The preview Worker is the `env.preview` block of `wrangler.jsonc`: it does not inherit vars, bindings or triggers, so each is repeated there, and `CLOUDFLARE_ENV=preview` makes `vite build` use it. `vite.config.ts` sets that variable itself when Workers Builds reports `WORKERS_CI_BRANCH=preview`, so the preview Worker builds correctly even if its dashboard build command is plain `bun run build`.
+The preview Worker is the `env.preview` block of `wrangler.jsonc`: it does not inherit vars, bindings or triggers, so each is repeated there, and `CLOUDFLARE_ENV=preview` makes `vite build` use it.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the format, lint, type, schema and build checks, plus a dry-run deploy of both Workers, on every pull request and every push to `main` or `preview`. A push to `preview` also applies new migrations to `essor-analytics-preview` and deploys `wesbite-preview` with the repository secret `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, D1: Edit, Account Settings: Read, Essor Systems only). Production is still deployed by Cloudflare Workers Builds from `main`; the preview Worker has no Git connection in Cloudflare.
+GitHub Actions (`.github/workflows/ci.yml`) is the only pipeline that deploys. Every pull request and every push to `main` or `preview` runs the format, lint, type, schema and build checks, plus a dry-run deploy of both Workers. A push to `main` or `preview` that passes them then applies new migrations to that environment's database, deploys its Worker, and checks that the site answers. It uses the repository secret `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, D1: Edit, Account Settings: Read, Essor Systems only).
 
-To try a change on Cloudflare before it reaches production, fast-forward `preview` to the branch (`git push origin my-branch:preview --force-with-lease`), wait for the `wesbite-preview` build, then open a pull request to `main` as usual. The preview database never holds real data: do not copy production data into it.
+Cloudflare Workers Builds is not used. Neither Worker should have a Git connection in Cloudflare, which would deploy without the checks or the migrations.
+
+- **Checks gate the deploy, not the merge.** GitHub's free plan has no branch protection for private repositories, so a failing pull request can still be merged. It is then not deployed.
+- **Migrations run while the old code is still live**, and stay applied if the deploy fails. Each one must work with the code already deployed: add first, and remove in a later release.
+- **To roll back**, revert the commit and push. `bunx wrangler rollback` is faster but restores only the code, not the database, and the next push replaces it.
+
+To try a change on Cloudflare before it reaches production, fast-forward `preview` to the branch (`git push origin my-branch:preview --force-with-lease`), wait for its GitHub Actions run, then open a pull request to `main` as usual. The preview database never holds real data: do not copy production data into it.
 
 ## Deploy to Cloudflare
 
-To deploy by hand from an account with access to Essor Systems:
+Pushing to `main` or `preview` deploys. To deploy by hand, for example when GitHub Actions is down, use an account with access to Essor Systems:
 
 ```sh
 bunx wrangler login
