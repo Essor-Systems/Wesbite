@@ -69,13 +69,16 @@ jobs:
         run: bun run "$DEPLOY_SCRIPT"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Cloudflare challenges plain curl from GitHub's servers, so the check says who it is.
       - name: Check production is up and /admin is behind Access
         if: github.ref == 'refs/heads/main'
+        env:
+          AGENT: essor-deploy-check/1.0 (+https://github.com/${{ github.repository }})
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' https://essorsystems.com/)
+          code=$(curl -s -A "$AGENT" -o /dev/null -w '%{http_code}' https://essorsystems.com/)
           echo "home answered $code"
           test "$code" = 200
-          admin=$(curl -s -o /dev/null -w '%{redirect_url}' https://essorsystems.com/admin)
+          admin=$(curl -s -A "$AGENT" -o /dev/null -w '%{redirect_url}' https://essorsystems.com/admin)
           [[ "$admin" == https://malix-labs.cloudflareaccess.com/* ]]
       - name: Check the preview is up and behind Access
         if: github.ref == 'refs/heads/preview'
