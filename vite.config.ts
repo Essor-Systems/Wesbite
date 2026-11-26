@@ -4,11 +4,6 @@ import stylex from '@stylexjs/unplugin';
 import { tanstackStart } from '@tanstack/solid-start/plugin/vite';
 import { defineConfig } from 'vite';
 
-// Workers Builds names the branch it builds in WORKERS_CI_BRANCH. The `preview` branch deploys the
-// preview Worker, so its build uses the `preview` environment of wrangler.jsonc whatever build
-// command the dashboard has. `bun run build:preview` sets the same variable by hand.
-if (process.env.WORKERS_CI_BRANCH === 'preview') process.env.CLOUDFLARE_ENV ??= 'preview';
-
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [
