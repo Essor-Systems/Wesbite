@@ -127,6 +127,8 @@ The preview Worker is the `env.preview` block of `wrangler.jsonc`: it does not i
 
 GitHub Actions (`.github/workflows/ci.yml`) is the only pipeline that deploys. Every pull request and every push to `main` or `preview` runs the format, lint, type, schema and build checks, plus a dry-run deploy of both Workers. A push to `main` or `preview` that passes them then applies new migrations to that environment's database, deploys its Worker, and checks that the site answers. It uses the repository secret `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, D1: Edit, Account Settings: Read, Essor Systems only).
 
+The site is in stealth: a Cloudflare Access application (`wesbite - Cloudflare Workers`) puts the whole production Worker behind a login. The deploy check therefore expects `/` to redirect to Access. When the site goes public, remove that application's Worker destination and set `SITE_IS_PUBLIC` to `true` in the workflow, so the check expects a 200 again.
+
 Cloudflare Workers Builds is not used. Neither Worker should have a Git connection in Cloudflare, which would deploy without the checks or the migrations.
 
 - **Checks gate the deploy, not the merge.** GitHub's free plan has no branch protection for private repositories, so a failing pull request can still be merged. It is then not deployed.
