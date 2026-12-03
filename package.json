@@ -24,7 +24,7 @@
     "prepare": "if git rev-parse --git-dir >/dev/null 2>&1; then git config --local core.hooksPath .githooks; fi"
   },
   "dependencies": {
-    "@effect/sql-d1": "^4.1.5",
+    "@effect/sql-d1": "^4.1.6",
     "@lucide/solid": "^1.77.0",
     "@solidjs/web": "^2.0.3",
     "@stylexjs/stylex": "^0.19.2",
@@ -33,16 +33,21 @@
     "@tanstack/solid-router-ssr-query": "^2.0.0-rc.9",
     "@tanstack/solid-start": "2.0.0-rc.10",
     "drizzle-orm": "^1.0.0-rc.6",
-    "effect": "^4.1.5",
+    "effect": "^4.1.6",
     "jose": "^6.2.18",
     "libphonenumber-js": "^1.13.17",
     "solid-js": "^2.0.3"
   },
   "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.87",
+    "@alchemy.run/github": "2.0.0-beta.87",
     "@cloudflare/vite-plugin": "^1.70.1",
+    "@effect/platform-bun": "4.1.6",
+    "@effect/platform-node": "4.1.6",
     "@solidjs/vite-plugin": "^3.0.1",
     "@stylexjs/unplugin": "^0.19.2",
     "@types/bun": "^1.4.5",
+    "alchemy": "2.0.0-beta.87",
     "drizzle-kit": "^1.0.0-rc.6",
     "lint-staged": "^17.6.2",
     "oxfmt": "^0.79.0",

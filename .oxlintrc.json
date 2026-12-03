@@ -3,6 +3,7 @@
   "ignorePatterns": [
     "dist/**",
     ".wrangler/**",
+    ".alchemy/**",
     "drizzle/**",
     "src/routeTree.gen.ts",
     "src/worker-configuration.d.ts"

@@ -6,6 +6,7 @@
     "src/routeTree.gen.ts",
     "src/worker-configuration.d.ts",
     "dist/**",
+    ".alchemy/**",
     "bun.lock"
   ]
 }
