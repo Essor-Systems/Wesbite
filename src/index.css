@@ -1,0 +1,172 @@
+@import 'tailwindcss';
+
+/*
+ * Calm monochrome theme + subtle Liquid Glass material tokens,
+ * inspired by WikiGems & PixelPipes.
+ * Follows the browser's light/dark preference automatically.
+ */
+:root {
+  color-scheme: light;
+  --background: #f5f5f5;
+  --sunken: #eaeaea;
+  --surface: #efefef;
+  --surface-raised: #ffffff;
+  --surface-hover: #e5e5e5;
+
+  --foreground: #141414;
+  --foreground-soft: #3d3d3d;
+  --muted: #666666;
+  --muted-faint: #8f8f8f;
+
+  --primary: #141414;
+  --primary-foreground: #ffffff;
+  --secondary: #ebebeb;
+  --secondary-foreground: #141414;
+  --coin-accent: var(--foreground);
+  --error: #b91c1c;
+
+  --border-subtle: rgb(0 0 0 / 0.06);
+  --border-color: rgb(0 0 0 / 0.1);
+  --border-strong: rgb(0 0 0 / 0.18);
+
+  --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.85), inset 0 -1px 0 rgb(0 0 0 / 0.08);
+  --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 12px 32px -12px rgb(0 0 0 / 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --background: #0a0a0a;
+    --sunken: #000000;
+    --surface: #161616;
+    --surface-raised: #111111;
+    --surface-hover: #1c1c1c;
+
+    --foreground: #ededed;
+    --foreground-soft: #a1a1a1;
+    --muted: #7c7c7c;
+    --muted-faint: #5c5c5c;
+
+    --primary: #ededed;
+    --primary-foreground: #0a0a0a;
+    --secondary: #202020;
+    --secondary-foreground: #ededed;
+    --coin-accent: #ffffff;
+    --error: #f87171;
+
+    --border-subtle: rgb(255 255 255 / 0.07);
+    --border-color: rgb(255 255 255 / 0.11);
+    --border-strong: rgb(255 255 255 / 0.2);
+
+    --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1px 0 rgb(255 255 255 / 0.06);
+    --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 36px -12px rgb(0 0 0 / 0.55);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #0a0a0a;
+  --sunken: #000000;
+  --surface: #161616;
+  --surface-raised: #111111;
+  --surface-hover: #1c1c1c;
+
+  --foreground: #ededed;
+  --foreground-soft: #a1a1a1;
+  --muted: #7c7c7c;
+  --muted-faint: #5c5c5c;
+
+  --primary: #ededed;
+  --primary-foreground: #0a0a0a;
+  --secondary: #202020;
+  --secondary-foreground: #ededed;
+  --coin-accent: #ffffff;
+  --error: #f87171;
+
+  --border-subtle: rgb(255 255 255 / 0.07);
+  --border-color: rgb(255 255 255 / 0.11);
+  --border-strong: rgb(255 255 255 / 0.2);
+
+  --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1px 0 rgb(255 255 255 / 0.06);
+  --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 36px -12px rgb(0 0 0 / 0.55);
+}
+
+@theme inline {
+  --font-sans: 'Geist Variable', 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SF Mono', monospace;
+
+  --color-background: var(--background);
+  --color-sunken: var(--sunken);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-hover: var(--surface-hover);
+  --color-foreground: var(--foreground);
+  --color-foreground-soft: var(--foreground-soft);
+  --color-muted: var(--muted);
+  --color-muted-faint: var(--muted-faint);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-coin: var(--coin-accent);
+  --color-error: var(--error);
+  --color-border: var(--border-color);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: 'ss01', 'cv11';
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+    font-feature-settings:
+      'tnum' on,
+      'lnum' on;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--primary) 16%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 999px;
+  }
+}
+
+/* Clear crystal refractive glass surfaces with crisp specular rim */
+.liquid-refract {
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--glass-rim), var(--glass-shadow);
+}

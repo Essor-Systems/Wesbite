@@ -1,11 +1,4 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "ignorePatterns": [
-    "dist/**",
-    ".wrangler/**",
-    ".alchemy/**",
-    "drizzle/**",
-    "src/routeTree.gen.ts",
-    "src/worker-configuration.d.ts"
-  ]
+  "ignorePatterns": ["dist/**", ".wrangler/**", ".alchemy/**", "src/worker-configuration.d.ts"]
 }

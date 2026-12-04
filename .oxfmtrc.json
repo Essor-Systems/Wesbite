@@ -1,12 +1,5 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "singleQuote": true,
-  "ignorePatterns": [
-    "drizzle/**",
-    "src/routeTree.gen.ts",
-    "src/worker-configuration.d.ts",
-    "dist/**",
-    ".alchemy/**",
-    "bun.lock"
-  ]
+  "ignorePatterns": ["src/worker-configuration.d.ts", "dist/**", ".alchemy/**", "bun.lock"]
 }
