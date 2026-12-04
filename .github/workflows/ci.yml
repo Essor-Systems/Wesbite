@@ -18,7 +18,7 @@ env:
   SITE_IS_PUBLIC: 'false'
 
 # A newer push cancels an older pull request run. Runs on `main` and `preview` queue instead, so a
-# migration or deploy is never cut off halfway.
+# deploy is never cut off halfway.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -39,7 +39,6 @@ jobs:
       - run: bun run fmt:check
       - run: bun run lint
       - run: bun run check
-      - run: bun run db:check
       # Production: vite build, then a deploy that stops before uploading.
       - run: bun run build
       - run: bunx wrangler deploy --dry-run
@@ -54,7 +53,6 @@ jobs:
     timeout-minutes: 15
     env:
       CLOUDFLARE_ACCOUNT_ID: 1a171a3b7118ba20b4a054618a0bec0c
-      MIGRATE_SCRIPT: ${{ github.ref == 'refs/heads/main' && 'db:migrate:remote' || 'db:migrate:preview' }}
       DEPLOY_SCRIPT: ${{ github.ref == 'refs/heads/main' && 'deploy' || 'deploy:preview' }}
     steps:
       - uses: actions/checkout@v4
@@ -65,17 +63,12 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
-      # Only these two steps see the token, which can change production.
-      - name: Apply new migrations to the database
-        run: bun run "$MIGRATE_SCRIPT"
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Build and deploy the Worker
         run: bun run "$DEPLOY_SCRIPT"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       # Cloudflare challenges plain curl from GitHub's servers, so the check says who it is.
-      - name: Check production answers as expected and /admin is behind Access
+      - name: Check production answers as expected
         if: github.ref == 'refs/heads/main'
         env:
           AGENT: essor-deploy-check/1.0 (+https://github.com/${{ github.repository }})
@@ -84,13 +77,15 @@ jobs:
           home=$(curl -s -A "$AGENT" -o /dev/null -w '%{http_code} %{redirect_url}' https://essorsystems.com/)
           echo "home answered ${home%% *}"
           if [ "$SITE_IS_PUBLIC" = true ]; then
-            test "${home%% *}" = 200
+            test "${home%% *}" = 302
+            [[ "${home#* }" == "https://essorsystems.com/reconciliation" ]]
+            reconciliation=$(curl -s -A "$AGENT" -o /dev/null -w '%{http_code}' https://essorsystems.com/reconciliation)
+            echo "reconciliation answered $reconciliation"
+            test "$reconciliation" = 200
           else
             [[ "${home#* }" == "$ACCESS"* ]]
           fi
-          admin=$(curl -s -A "$AGENT" -o /dev/null -w '%{redirect_url}' https://essorsystems.com/admin)
-          [[ "$admin" == "$ACCESS"* ]]
-      - name: Check the preview is up and behind Access
+      - name: Check the preview is up
         if: github.ref == 'refs/heads/preview'
         run: |
           code=$(curl -s -o /dev/null -w '%{http_code}' https://wesbite-preview.essorsystems.workers.dev/)

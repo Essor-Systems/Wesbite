@@ -1,107 +1,100 @@
-/** The fields of a contact form post. */
-export interface ContactFields {
-  name: string;
-  company: string;
-  email: string;
-  phone: string;
-  /** The country (ISO 3166-1 alpha-2) the phone number is written for, such as `FR`. */
-  phoneCountry: string;
-  message: string;
-  /** The form's UUID, so a resubmitted form is stored once. */
-  submissionId: string;
-}
-/** Why a post was refused. Each reason has one HTTP status and one message for the visitor. */
-export const CONTACT_FAILURES = {
-  invalid: {
-    status: 400,
-    message:
-      'Vérifiez votre adresse électronique et votre numéro de téléphone. Votre message doit contenir entre 10 et 5 000 caractères.',
-  },
-  unavailable: {
-    status: 503,
-    message:
-      'Le formulaire est momentanément indisponible. Vous pouvez nous écrire directement à contact@essorsystems.com.',
-  },
-} as const;
-export type ContactFailure = keyof typeof CONTACT_FAILURES;
+import { Schema } from 'effect';
 
-/** What a post came to. The server only ever produces these two. */
-export type ContactOutcome = { kind: 'success' } | { kind: 'error'; reason: ContactFailure };
+export const VOLUME_BANDS = [
+  '5,000 – 20,000 orders / mo',
+  '20,000 – 75,000 orders / mo',
+  '75,000 – 250,000 orders / mo',
+  '250,000+ orders / mo',
+] as const;
 
-/**
- * What the form shows. `idle` and `sending` exist only in the browser, and sending always ends in
- * an outcome, so the form cannot be left sending.
- *
- *   idle ──submit──▶ sending ──▶ success
- *                       ▲   └───▶ error ──submit──▶ sending
- */
-export type ContactFormState = { kind: 'idle' } | { kind: 'sending' } | ContactOutcome;
+export type VolumeBand = (typeof VOLUME_BANDS)[number];
 
-/** What a page can load with: nothing posted yet, or the outcome of a post without JavaScript. */
-export type InitialContactState = Exclude<ContactFormState, { kind: 'sending' }>;
+export const SUPPORTED_PLATFORMS = [
+  'Stripe',
+  'SAP',
+  'Chronopost',
+  'Shopify',
+  'DHL',
+  'NetSuite',
+  'ShipBob',
+  'Xero',
+  'FedEx',
+  'QuickBooks',
+] as const;
 
-export function emptyContactFields(submissionId: string = crypto.randomUUID()): ContactFields {
-  return {
-    name: '',
-    company: '',
-    email: '',
-    phone: '',
-    phoneCountry: 'FR',
-    message: '',
-    submissionId,
-  };
-}
+export type SupportedPlatform = (typeof SUPPORTED_PLATFORMS)[number];
 
-export const CONTACT_ERRORS = {
-  invalid: { kind: 'error', reason: 'invalid' },
-  unavailable: { kind: 'error', reason: 'unavailable' },
-} as const satisfies Record<ContactFailure, ContactOutcome>;
+export const ESTIMATED_AUDIT_HOURS = 48;
+export const CALLBACK_CHALLENGE_SECONDS = 60;
 
-/** The `?contact=` value a post made without JavaScript redirects with: `sent`, or the reason. */
-export type ContactRedirect = 'sent' | ContactFailure;
+export const ContactRequestSchema = Schema.Struct({
+  fullName: Schema.Trim.check(Schema.isMinLength(2), Schema.isMaxLength(100)),
+  workEmail: Schema.Trim.check(
+    Schema.isMaxLength(254),
+    Schema.isPattern(/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/),
+  ),
+  phoneCountry: Schema.Trim.check(Schema.isPattern(/^[A-Z]{2}$/)),
+  phone: Schema.Trim.check(
+    Schema.isMinLength(4),
+    Schema.isMaxLength(40),
+    Schema.isPattern(/^\+?[0-9 .()-]+$/),
+  ),
+  company: Schema.Trim.check(Schema.isMinLength(2), Schema.isMaxLength(100)),
+  monthlyOrders: Schema.Literals(VOLUME_BANDS),
+  stack: Schema.Array(Schema.Literals(SUPPORTED_PLATFORMS)).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(SUPPORTED_PLATFORMS.length),
+  ),
+  notes: Schema.Trim.check(Schema.isMaxLength(5000)),
+  submissionId: Schema.String.check(Schema.isUUID(4)),
+  /** Invisible honeypot: must stay empty. */
+  website: Schema.optional(Schema.String),
+  /** Optional interactive estimator context sent along with the form. */
+  estimatedAnnualLeakageUsd: Schema.optional(
+    Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
+  ),
+  estimatedMonthlyOrders: Schema.optional(
+    Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
+  ),
+  estimatedAvgOrderValue: Schema.optional(
+    Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
+  ),
+});
 
-const REDIRECT_OUTCOMES = {
-  sent: { kind: 'success' },
-  ...CONTACT_ERRORS,
-} as const satisfies Record<ContactRedirect, ContactOutcome>;
+export type ContactRequest = typeof ContactRequestSchema.Type;
 
-export const redirectOf = (outcome: ContactOutcome): ContactRedirect =>
-  outcome.kind === 'success' ? 'sent' : outcome.reason;
-
-export const outcomeOfRedirect = (redirect: ContactRedirect): ContactOutcome =>
-  REDIRECT_OUTCOMES[redirect];
-
-/** Parses the `?contact=` search parameter, ignoring any value that is not one of ours. */
-export const parseContactRedirect = (value: unknown): ContactRedirect | undefined =>
-  typeof value === 'string' && Object.hasOwn(REDIRECT_OUTCOMES, value)
-    ? (value as ContactRedirect)
-    : undefined;
-
-/** Everything a contact post carries: the fields, the visit it came from, and the honeypot. */
-export interface ContactPost {
-  fields: ContactFields;
-  visitId: string;
-  /** The invisible field only bots fill in. */
-  website: string;
+export interface ContactConfirmation {
+  readonly referenceId: string;
+  readonly company: string;
+  readonly workEmail: string;
+  readonly phone: string;
+  readonly connectedStackCount: number;
+  readonly estimatedAuditHours: number;
 }
 
-/** Reads a post from form data or URL-encoded form fields, trimming the visible text fields. */
-export function readContactPost(form: { get(name: string): unknown }): ContactPost {
-  const text = (name: string) => {
-    const value = form.get(name);
-    return typeof value === 'string' ? value.trim() : '';
-  };
-  return {
-    fields: {
-      name: text('name'),
-      company: text('company'),
-      email: text('email'),
-      phone: text('phone'),
-      phoneCountry: text('phoneCountry'),
-      message: text('message'),
-      submissionId: text('submissionId'),
-    },
-    visitId: text('visitId'),
-    website: text('website'),
-  };
-}
+export type ContactFailureReason = 'invalid' | 'unavailable' | 'delivery';
+
+export type ContactApiResponse =
+  | {
+      readonly ok: true;
+      readonly confirmation: ContactConfirmation;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: ContactFailureReason;
+      readonly message: string;
+    };
+
+export const CONTACT_FAILURE_STATUS: Record<ContactFailureReason, number> = {
+  invalid: 400,
+  unavailable: 503,
+  delivery: 502,
+};
+
+export const CONTACT_FAILURE_MESSAGES: Record<ContactFailureReason, string> = {
+  invalid: 'Please verify your name, work email, phone number, company, and selected stack.',
+  unavailable:
+    'The form is temporarily unavailable. Please email us directly at contact@essorsystems.com.',
+  delivery:
+    'We could not confirm delivery right now. Please try again or email contact@essorsystems.com.',
+};

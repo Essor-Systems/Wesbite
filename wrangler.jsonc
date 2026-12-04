@@ -2,59 +2,35 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   // GitHub Actions (.github/workflows/ci.yml) deploys the "wesbite" Worker from the main branch.
   "name": "wesbite",
-  // TanStack Start's request handler, plus the scheduled job below.
   "main": "./src/worker.ts",
-  "compatibility_date": "2026-11-01",
+  "compatibility_date": "2026-11-24",
   "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true },
-  // Every 15 minutes: retry failed contact notifications and delete data past its retention.
-  "triggers": { "crons": ["*/15 * * * *"] },
-  // /admin is protected by the Cloudflare Access application "Essor Systems admin". The Worker
-  // checks the Access token itself as well, against this team domain and the application's
-  // Audience (AUD) tag. CF_ACCESS_MEMBER_IDP is the "Cloudflare account members" login method:
-  // people who use it may open /admin with any address. None of these values is secret.
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true },
+  },
+  "assets": {
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "none",
+    "run_worker_first": ["/", "/api/*"],
+  },
+  // Set RESEND_API_KEY as a Cloudflare secret (`wrangler secret put RESEND_API_KEY`) or in
+  // `.dev.vars` locally so `/api/contact` can deliver audit requests through Resend.
   "vars": {
-    "CF_ACCESS_TEAM_DOMAIN": "malix-labs.cloudflareaccess.com",
-    "CF_ACCESS_AUD": "7605ccad426e7da2259659f54654ef1128aa834a7d4418d4e455c23db0d56dc6",
-    "CF_ACCESS_MEMBER_IDP": "726904b3-ef07-4152-9dba-8fe4ad73ea93",
     "CONTACT_FROM_EMAIL": "site@essorsystems.com",
   },
-  // To email new contact messages to contact@essorsystems.com, onboard essorsystems.com in
-  // Cloudflare Email Sending (it requires the Workers Paid plan), then add this binding:
-  //   "send_email": [{ "name": "CONTACT_EMAIL", "destination_address": "contact@essorsystems.com" }],
-  // Until then, messages are stored in D1 and listed in /admin/messages only.
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "essor-analytics",
-      "database_id": "a6053d3b-83d3-469a-a2e0-edeac090a729",
-      "migrations_dir": "migrations",
-    },
-  ],
   // The preview environment is a second Worker, "wesbite-preview", which GitHub Actions deploys
-  // from the `preview` branch. It does not inherit vars, bindings or triggers, so each is repeated,
-  // and it has its own database, essor-analytics-preview, never the production one. Other branches
-  // are not deployed: test them on localhost. The Access values are public identifiers. The
-  // preview's workers.dev URL has its own Access application, so its CF_ACCESS_AUD is that
-  // application's Audience (AUD) tag, not production's.
+  // from the `preview` branch. It does not inherit vars, so they are repeated here.
   "env": {
     "preview": {
       "name": "wesbite-preview",
-      "triggers": { "crons": ["*/15 * * * *"] },
+      "observability": {
+        "enabled": true,
+        "traces": { "enabled": true },
+      },
       "vars": {
-        "CF_ACCESS_TEAM_DOMAIN": "malix-labs.cloudflareaccess.com",
-        "CF_ACCESS_AUD": "f80ae4a0e0c2cdddac798ad8ddf02e4d45f689515ae3f26e118878327c2dd4bc",
-        "CF_ACCESS_MEMBER_IDP": "726904b3-ef07-4152-9dba-8fe4ad73ea93",
         "CONTACT_FROM_EMAIL": "site@essorsystems.com",
       },
-      "d1_databases": [
-        {
-          "binding": "DB",
-          "database_name": "essor-analytics-preview",
-          "database_id": "1751d3c8-9964-46e0-a007-2e2062d403a4",
-          "migrations_dir": "migrations",
-        },
-      ],
     },
   },
 }

@@ -1,7 +1,7 @@
 # Formatting and linting
 
 - Run `bun run fmt` and `bun run lint` after code changes. Keep `bun run fmt:check` passing.
-- The pre-commit hook formats staged files with Oxfmt and runs Oxlint. Keep `bun run check` passing for type diagnostics (`tsc --noEmit`).
+- The pre-commit hook formats staged files with Oxfmt and runs Oxlint. Keep `bun run check` passing for type diagnostics across all project tsconfigs.
 
 # No unit tests
 
@@ -10,22 +10,12 @@
 
 # Stack
 
-- The UI is SolidJS 2 rendered by TanStack Start. Solid 2 is not Solid 1: props are values, never destructure them, read signals inside JSX or effects, use `Loading` and `Errored` instead of `Suspense` and `ErrorBoundary`, and give `createEffect` a compute function and an apply function. `node_modules/solid-js/CHEATSHEET.md` lists the differences.
-- Do not read a disabled TanStack Query query in a component, and do not await a navigation inside a mutation's `onSuccess`: Solid 2 holds the screen for both. Mount the query only when it is enabled, and fire the navigation without awaiting it.
-- Server code lives in `src/server` as Effect v4 services (`Context.Service`) with a `layer`, over a Drizzle `Database`. Server functions in `src/functions` stay thin: validate, then `runServer(program)`. Anything an admin server function reads or changes goes through the `requireAdmin` middleware.
-- Change the database schema in `src/server/db/schema.ts`, then run `bun run db:generate`. Wrangler applies the exported `migrations/*.sql`. `bun run db:check` must pass.
-- Keep `@tanstack/solid-start` and `@tanstack/solid-router` pinned to the same exact version. See the README before moving the pin.
-
-# Styling
-
-- Use StyleX for all styling, including resets, typography, themes, responsive rules, interaction states, and reduced-motion behavior.
-- Define styles in `src/styles/*.stylex.ts` modules and apply them with `stylex.attrs`. Apply the shared `base` styles to new elements.
-- Never add `<style>` blocks, inline `style` attributes, handwritten CSS rules, or another styling system.
-- `src/styles/global.css` is only the empty entry point for the build plugin to emit generated StyleX CSS. Keep it free of authored CSS rules.
-- Preserve keyboard focus indicators and reduced-motion behavior. Verify the production build when changing styles.
+- The UI is SolidJS 2 (`src/ui/`, `src/main.tsx`) with `@ui-sdk/solid` primitives and Tailwind CSS v4 (`src/index.css`). Solid 2 is not Solid 1: props are values, never destructure them, read signals inside JSX or effects, and give `createEffect` a compute function and an apply function.
+- The interactive 3D background lives in `src/scene/` and runs in React 18 + React Three Fiber (`@react-three/fiber`, `three`). Keep React JSX confined to `src/scene/`.
+- Server code lives in `src/server/` as Effect v4 services (`Context.Service`) with a `layer`, wired into `src/worker.ts` for Cloudflare Workers. Shared schemas and constants live in `src/shared/`.
+- Infrastructure-as-code lives in `alchemy.run.ts` (site stack) and `infra/` (Cloudflare DNS, redirects, zone settings, and GitHub deploy secret). After changing `wrangler.jsonc`, run `bun run cf-typegen` to refresh `src/worker-configuration.d.ts`.
 
 # Icons
 
-- Use Lucide icons from `@lucide/solid` for every UI icon.
-- Import the required icon components directly from the package, and render them through the `Icon` component in `src/components/Icon.tsx`, which applies the site's size, stroke, and accessibility defaults.
-- Never use custom SVG icons, including handwritten SVG markup, copied SVG path data, or custom SVG icon assets.
+- Use Lucide icons from `@lucide/solid` for UI icons.
+- Never add custom SVG UI icons.

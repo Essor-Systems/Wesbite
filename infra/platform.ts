@@ -1,7 +1,7 @@
 /**
  * Everything around the site that changes rarely and needs broad permissions: the zone, DNS,
- * redirects, Zero Trust, and the credential GitHub Actions deploys with. A person applies it from
- * their own machine; CI never holds the permissions to change it.
+ * redirects, and the credential GitHub Actions deploys with. A person applies it from their own
+ * machine; CI never holds the permissions to change it.
  *
  *   bun run infra:plan     what would change
  *   bun run infra:deploy   apply it
@@ -79,34 +79,17 @@ export default Alchemy.Stack(
       yield* Cloudflare.Zone.Setting(settingId, { zoneId: ZONE_ID, settingId, value });
     }
 
-    // Zero Trust: who may open /admin.
-    const loginCode = yield* Cloudflare.Access.IdentityProvider('login-code', {
+    // Zero Trust identity providers kept for account / stealth Cloudflare Access policies.
+    yield* Cloudflare.Access.IdentityProvider('login-code', {
       name: 'One-time PIN',
       type: 'onetimepin',
     });
-    const accountMembers = yield* Cloudflare.Access.IdentityProvider('account-members', {
+    yield* Cloudflare.Access.IdentityProvider('account-members', {
       name: 'Cloudflare account members',
       type: 'cloudflare',
     });
-    const admin = yield* Cloudflare.Access.Application('admin', {
-      type: 'self_hosted',
-      name: 'Essor Systems admin',
-      domain: `${DOMAIN}/admin`,
-      sessionDuration: '24h',
-      allowedIdps: [loginCode.identityProviderId, accountMembers.identityProviderId],
-      appLauncherVisible: false,
-      httpOnlyCookieAttribute: true,
-      eagerRedirectCookieSetting: true,
-      policies: [
-        {
-          name: 'Essor Systems staff',
-          decision: 'allow',
-          include: [{ emailDomain: DOMAIN }, { cloudflareAccountMember: ACCOUNT_ID }],
-        },
-      ],
-    });
 
-    // The credential GitHub Actions deploys with: the site's Worker and database, nothing else.
+    // The credential GitHub Actions deploys with: the site's Worker, nothing else.
     const deployToken = yield* Cloudflare.ApiToken.AccountApiToken('deploy-token', {
       name: 'github-actions-deploy',
       policies: [
@@ -114,7 +97,6 @@ export default Alchemy.Stack(
           effect: 'allow',
           permissionGroups: [
             'Workers Scripts Write',
-            'D1 Write',
             'Secrets Store Write',
             'Account Settings Read',
           ],
@@ -130,8 +112,7 @@ export default Alchemy.Stack(
     });
 
     return {
-      adminAudience: admin.aud,
-      accountMembersIdp: accountMembers.identityProviderId,
+      zoneId: zone.zoneId,
     };
   }),
 );
