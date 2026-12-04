@@ -56,8 +56,8 @@ function verdictOf(report: Report) {
     return 'Pas encore assez de données pour comparer les versions.';
   }
   return significance.pValue < 0.05
-    ? `L’écart est statistiquement significatif (p = ${significance.pValue.toFixed(3)}) : ${leader.label} convertit mieux.`
-    : `L’écart n’est pas encore significatif (p = ${significance.pValue.toFixed(2)}). Laissez le test tourner.`;
+    ? `L’écart est statistiquement significatif (p corrigé = ${significance.pValue.toFixed(3)}) : ${leader.label} convertit mieux que chacune des autres versions.`
+    : `L’avance de la première version n’est pas encore significative (p corrigé = ${significance.pValue.toFixed(2)}). Laissez le test tourner.`;
 }
 
 function Results() {

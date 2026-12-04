@@ -51,7 +51,7 @@ function Privacy() {
           Mesure d’audience et test de la page d’accueil
         </h2>
         <p {...stylex.attrs(base.element, base.text, s.proseText)}>
-          Nous comparons deux versions de la page d’accueil. Deux cookies internes au site,
+          Nous comparons plusieurs versions de la page d’accueil. Deux cookies internes au site,
           conservés 13 mois au plus, retiennent la version qui vous est présentée et un identifiant
           aléatoire de navigateur. Sur cette page, nous enregistrons votre visite, les liens
           cliqués, la profondeur de défilement, le temps passé et l’utilisation du formulaire (les

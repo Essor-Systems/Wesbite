@@ -1,9 +1,11 @@
-export const VARIANTS = ['video', 'offer'] as const;
+export const VARIANTS = ['video', 'offer', 'calculator', 'roadmap'] as const;
 export type Variant = (typeof VARIANTS)[number];
 
 export const VARIANT_LABELS: Record<Variant, string> = {
   video: 'A — Vidéo plein écran',
   offer: 'B — Offre et formulaire',
+  calculator: 'C — Calculateur de temps perdu',
+  roadmap: 'D — Feuille de route',
 };
 
 export const VARIANT_COOKIE = 'essor_variant';

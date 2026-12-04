@@ -2,8 +2,10 @@ import { createFileRoute } from '@tanstack/solid-router';
 import { Dynamic } from '@solidjs/web';
 import { Site, type SiteFrame } from '~/components/Site';
 import { Tracker } from '~/components/Tracker';
+import { CalculatorLanding } from '~/components/landing/CalculatorLanding';
 import { OfferLanding } from '~/components/landing/OfferLanding';
 import type { LandingProps } from '~/components/landing/props';
+import { RoadmapLanding } from '~/components/landing/RoadmapLanding';
 import { VideoLanding } from '~/components/landing/VideoLanding';
 import { startVisit } from '~/functions/landing.functions';
 import { seo } from '~/lib/seo';
@@ -20,6 +22,8 @@ import type { Component } from 'solid-js';
 const pages: Record<Variant, { frame: SiteFrame; Page: Component<LandingProps> }> = {
   video: { frame: 'overlay', Page: VideoLanding },
   offer: { frame: 'bare', Page: OfferLanding },
+  calculator: { frame: 'bare', Page: CalculatorLanding },
+  roadmap: { frame: 'bare', Page: RoadmapLanding },
 };
 
 const meta: Record<Variant, { title: string; description: string }> = {
@@ -32,6 +36,16 @@ const meta: Record<Variant, { title: string; description: string }> = {
     title: 'Un logiciel sur mesure pour simplifier votre exploitation transport — Essor Systems',
     description:
       'Essor Systems conçoit des outils métier sur mesure pour les transporteurs français et européens. Décrivez votre besoin : on vous rappelle en 60 secondes.',
+  },
+  calculator: {
+    title: 'Combien d’heures votre exploitation transport perd-elle ? — Essor Systems',
+    description:
+      'Estimez le temps perdu chaque année par votre exploitation, puis parlons des logiciels sur mesure qui peuvent la simplifier.',
+  },
+  roadmap: {
+    title: 'Votre logiciel transport sur mesure, étape par étape — Essor Systems',
+    description:
+      'Du besoin à la conception : l’itinéraire d’un projet de logiciel métier pour les transporteurs français et européens.',
   },
 };
 

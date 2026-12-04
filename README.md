@@ -9,6 +9,8 @@ French agency website for transport and logistics companies. It runs on Cloudfla
 - **Tooling:** Bun, Vite 8, TypeScript, Oxlint and Oxfmt.
 
 > Solid 2, TanStack Start for Solid 2 and Drizzle 1.0 are release candidates. `@tanstack/solid-start` and `@tanstack/solid-router` are pinned to `2.0.0-rc.10`, because `rc.11` imports a `request-scope` module that its own pinned `@tanstack/start-server-core` does not contain yet. Move the pin once a fixed release is out.
+>
+> `patches/` holds a one-line fix to `@solidjs/vite-plugin` 3.0.1: under `vite dev`, requests shared a pending asset lookup, which the Workers runtime cannot settle once the first request has ended, so pages logged `LAZY_ASSET_UNMAPPED`. When upgrading the plugin, drop the patch if the release no longer needs it.
 
 ## Run locally
 
@@ -60,12 +62,14 @@ bun run db:migrate         # applies it to the local database
 
 ## The A/B test
 
-The homepage serves one of two versions:
+The homepage serves one of four versions:
 
 - **A, `video`:** the full-screen video hero with the About section and contact form.
 - **B, `offer`:** the conversion-focused page with headline, proof image, form, and three objections.
+- **C, `calculator`:** visitors estimate the hours their team loses each year, and can carry the estimate into their message.
+- **D, `roadmap`:** the project told as a delivery route, with a truck that follows the scroll and the form as the destination.
 
-The `startVisit` server function assigns new visitors to a version at random and remembers it in the `essor_variant` cookie for 13 months. Add `?variant=video` or `?variant=offer` to preview a version; this also switches that browser to it. Each load of the page starts a new measured visit.
+The `startVisit` server function assigns new visitors to a version at random and remembers it in the `essor_variant` cookie for 13 months. Add `?variant=` with `video`, `offer`, `calculator` or `roadmap` to preview a version; this also switches that browser to it. Each load of the page starts a new measured visit.
 
 The browser reports page views, link clicks, scroll depth, active time, form starts, and filled field names to `/api/events` (`src/lib/tracker.ts`). It never sends what visitors type. The server records each contact form outcome. Events are kept 25 months, the CNIL limit for audience measurement.
 
@@ -91,7 +95,7 @@ Messages are deleted 3 years after they were sent, the CNIL guideline for prospe
 
 ## The admin dashboard
 
-`/admin` has three pages: the A/B results, the contact messages, and personal data erasure. The results page ranks the versions by successful form submissions per visit and by average active time per visit. It shows whether the difference in submission rate is statistically significant, event counts per version, and the latest 100 events. It refreshes every minute.
+`/admin` has three pages: the A/B results, the contact messages, and personal data erasure. The results page ranks the versions by successful form submissions per visit and by average active time per visit. It shows whether the leading version's submission rate is significantly higher than every other version's (two-proportion z-tests with a Bonferroni correction), event counts per version, and the latest 100 events. It refreshes every minute.
 
 Two kinds of accounts can open it: `@essorsystems.com` addresses, and members of the Essor Systems Cloudflare account, whatever their address. [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/self-hosted-public-app/) handles sign-in, so the site stores no passwords. The sign-in page offers two methods: a one-time code that Access emails to an `@essorsystems.com` address, or **Cloudflare**, which signs in with a Cloudflare account and only accepts members of this account.
 

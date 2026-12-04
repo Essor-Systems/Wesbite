@@ -9,7 +9,7 @@ import { Icon } from './Icon';
 /**
  * How the page is framed. `standard` has a navigation above the content; `overlay` is the
  * full-screen video page, whose navigation sits over the video; `bare` has no navigation, as on
- * the admin pages and the A/B test's offer page.
+ * the admin pages and every other version of the A/B test.
  */
 export type SiteFrame = 'standard' | 'overlay' | 'bare';
 

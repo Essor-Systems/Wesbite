@@ -114,6 +114,25 @@ export function compareRates(
   return { z, pValue: 2 * (1 - normalCdf(Math.abs(z))) };
 }
 
+/**
+ * Whether the first version of `ranked` really sends more forms than every other one. The leader
+ * is picked after seeing the data, so the p-value is corrected for every pair of versions
+ * (Bonferroni). Returns null while any comparison is undefined.
+ */
+export function leaderSignificance(ranked: ReadonlyArray<VariantStats>): { pValue: number } | null {
+  const [leader, ...others] = ranked;
+  if (!leader || others.length === 0) return null;
+  const outcome = (row: VariantStats) => ({ successes: row.submissions, trials: row.visits });
+  let worst = 0;
+  for (const other of others) {
+    const test = compareRates(outcome(leader), outcome(other));
+    if (!test) return null;
+    worst = Math.max(worst, test.pValue);
+  }
+  const pairs = (ranked.length * (ranked.length - 1)) / 2;
+  return { pValue: Math.min(1, worst * pairs) };
+}
+
 export interface TypeCount {
   variant: Variant;
   type: EventType;
@@ -134,7 +153,7 @@ export interface Report {
   stats: VariantStats[];
   byFormUse: VariantStats[];
   byTimeOnPage: VariantStats[];
-  significance: { z: number; pValue: number } | null;
+  significance: { pValue: number } | null;
   typeCounts: TypeCount[];
   log: LogEntry[];
 }
@@ -146,18 +165,12 @@ export function buildReport(input: {
   log: ReadonlyArray<LogEntry>;
 }): Report {
   const stats = variantStats(input.rows);
-  const [first, second] = stats;
+  const byFormUse = rankByFormUse(stats);
   return {
     stats,
-    byFormUse: rankByFormUse(stats),
+    byFormUse,
     byTimeOnPage: rankByTimeOnPage(stats),
-    significance:
-      first && second
-        ? compareRates(
-            { successes: first.submissions, trials: first.visits },
-            { successes: second.submissions, trials: second.visits },
-          )
-        : null,
+    significance: leaderSignificance(byFormUse),
     typeCounts: [...input.typeCounts],
     log: [...input.log],
   };
