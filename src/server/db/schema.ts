@@ -75,3 +75,14 @@ export const erasures = sqliteTable(
   },
   (table) => [index('erasures_created_at').on(table.createdAt)],
 );
+
+/**
+ * Whether each landing page variant participates in random A/B assignment. Variants with no row
+ * default to enabled. Mirrors 0004_variant_settings.sql.
+ */
+export const variantSettings = sqliteTable('variant_settings', {
+  variant: text('variant').$type<Variant>().primaryKey(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  updatedAt: integer('updated_at').notNull(),
+  updatedBy: text('updated_by').notNull(),
+});

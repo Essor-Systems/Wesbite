@@ -23,25 +23,47 @@ export function parseVariant(value: string | null | undefined): Variant | undefi
   return VARIANTS.find((variant) => variant === value);
 }
 
-/** Splits traffic evenly between the variants. */
-export function pickVariant(random: () => number = Math.random): Variant {
-  return VARIANTS[Math.min(VARIANTS.length - 1, Math.floor(random() * VARIANTS.length))]!;
+export interface VariantSetting {
+  variant: Variant;
+  enabled: boolean;
+}
+
+/** Direct link to open a specific version of the home page. */
+export function variantUrl(variant: Variant, origin: string): string {
+  const url = new URL('/', origin);
+  url.searchParams.set('variant', variant);
+  return url.href;
+}
+
+/** Splits traffic evenly between the enabled variants, falling back to all variants if none. */
+export function pickVariant(
+  enabled: ReadonlyArray<Variant> = VARIANTS,
+  random: () => number = Math.random,
+): Variant {
+  const pool = enabled.length > 0 ? enabled : VARIANTS;
+  return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))]!;
 }
 
 /**
  * Decides which version a visitor sees and which browser they are. `preview` (the `?variant=`
  * search parameter) lets the team look at a specific version; it also becomes that browser's
- * variant.
+ * variant. When a previously assigned cookie points to a disabled variant, the visitor is moved
+ * to an enabled one on reload.
  */
 export function resolveVisit(input: {
   preview?: string | null | undefined;
   variantCookie?: string | null | undefined;
   visitorCookie?: string | null | undefined;
+  enabledVariants?: ReadonlyArray<Variant>;
   random?: () => number;
   newId?: () => string;
 }): { variant: Variant; visitorId: string; newVisitor: boolean } {
-  const variant =
-    parseVariant(input.preview) ?? parseVariant(input.variantCookie) ?? pickVariant(input.random);
+  const pool =
+    input.enabledVariants && input.enabledVariants.length > 0 ? input.enabledVariants : VARIANTS;
+  const preview = parseVariant(input.preview);
+  const cookie = parseVariant(input.variantCookie);
+  const retained = cookie && pool.includes(cookie) ? cookie : undefined;
+  const variant = preview ?? retained ?? pickVariant(pool, input.random);
   const known = isUuid(input.visitorCookie);
   return {
     variant,

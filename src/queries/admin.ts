@@ -1,5 +1,11 @@
 import { queryOptions } from '@tanstack/solid-query';
-import { getErasures, getMessages, getReport, searchPerson } from '~/functions/admin.functions';
+import {
+  getErasures,
+  getMessages,
+  getReport,
+  getVariants,
+  searchPerson,
+} from '~/functions/admin.functions';
 import type { PeriodDays } from '~/shared/admin';
 
 /**
@@ -10,6 +16,13 @@ export const reportQuery = (days: PeriodDays) =>
   queryOptions({
     queryKey: ['admin', 'report', days],
     queryFn: () => getReport({ data: { days } }),
+    refetchInterval: 60_000,
+  });
+
+export const variantsQuery = () =>
+  queryOptions({
+    queryKey: ['admin', 'variants'],
+    queryFn: () => getVariants(),
     refetchInterval: 60_000,
   });
 

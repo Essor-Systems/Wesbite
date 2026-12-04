@@ -5,6 +5,7 @@ import { Analytics } from './analytics.server';
 import { Background } from './background.server';
 import { Database } from './db.server';
 import { Erasures } from './erasure.server';
+import { Experiments } from './experiment.server';
 import { Mailer } from './mailer.server';
 import { Messages } from './messages.server';
 
@@ -22,9 +23,12 @@ const Infrastructure = Layer.mergeAll(
   }),
 );
 
-export const AppLayer = Layer.mergeAll(Analytics.layer, Messages.layer, Erasures.layer).pipe(
-  Layer.provideMerge(Infrastructure),
-);
+export const AppLayer = Layer.mergeAll(
+  Analytics.layer,
+  Experiments.layer,
+  Messages.layer,
+  Erasures.layer,
+).pipe(Layer.provideMerge(Infrastructure));
 
 // One runtime per isolate, so prepared statements are reused across requests.
 const runtime = ManagedRuntime.make(AppLayer);

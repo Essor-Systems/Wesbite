@@ -1,13 +1,15 @@
 import { createServerFn } from '@tanstack/solid-start';
 import { getRequest } from '@tanstack/solid-start/server';
-import { Option, Schema } from 'effect';
+import { Effect, Option, Schema } from 'effect';
 import { PERIOD_DAYS, type AdminIdentity, type LoginState } from '~/shared/admin';
 import type { Report } from '~/shared/analytics';
+import { VARIANTS, type VariantSetting } from '~/shared/experiment';
 import type { MessageInbox } from '~/shared/messages';
 import { SITE_ORIGIN } from '~/shared/site';
 import { AdminAccess, loginState } from '~/server/access.server';
 import { Analytics } from '~/server/analytics.server';
 import { Erasures, parsePersonQuery, type Erasure, type PersonData } from '~/server/erasure.server';
+import { Experiments } from '~/server/experiment.server';
 import { Messages } from '~/server/messages.server';
 import { runAsAdmin, runServer } from '~/server/runtime.server';
 import { requireAdmin } from './admin-middleware';
@@ -50,6 +52,39 @@ export const getReport = createServerFn({ method: 'GET' })
       Analytics.use((analytics) => analytics.report({ since })),
     );
   });
+
+export const getVariants = createServerFn({ method: 'GET' })
+  .middleware([requireAdmin])
+  .handler(({ context }): Promise<VariantSetting[]> =>
+    runAsAdmin(
+      context.admin,
+      Experiments.use((experiments) => experiments.list()),
+    ),
+  );
+
+const VariantToggle = Schema.toStandardSchemaV1(
+  Schema.Struct({ variant: Schema.Literals(VARIANTS), enabled: Schema.Boolean }),
+);
+
+export type ToggleVariantResult =
+  | { status: 'updated'; variants: VariantSetting[] }
+  | { status: 'last-enabled' };
+
+/** Enables or disables a variant for random assignment, keeping at least one active. */
+export const setVariantEnabled = createServerFn({ method: 'POST' })
+  .middleware([requireAdmin])
+  .validator(VariantToggle)
+  .handler(({ data, context }): Promise<ToggleVariantResult> =>
+    runAsAdmin(
+      context.admin,
+      Experiments.use((experiments) => experiments.setEnabled(data)).pipe(
+        Effect.map((variants): ToggleVariantResult => ({ status: 'updated', variants })),
+        Effect.catchTag('LastEnabledVariant', () =>
+          Effect.succeed<ToggleVariantResult>({ status: 'last-enabled' }),
+        ),
+      ),
+    ),
+  );
 
 export const getMessages = createServerFn({ method: 'GET' })
   .middleware([requireAdmin])
