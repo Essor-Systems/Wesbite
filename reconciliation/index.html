@@ -23,6 +23,71 @@
       href="/favicon-dark.png"
       media="(prefers-color-scheme: dark)"
     />
+    <!--
+      Structured Data: Organization JSON-LD (https://schema.org/Organization)
+      Note: JSON-LD must remain strict JSON (no // or /* */ comments inside the <script> block).
+      Maintenance guide for `sameAs` (organization-owned profiles only; founder profiles live under `founder[].sameAs`):
+        1. Official social profiles: LinkedIn, X, GitHub (+ YouTube, Bluesky, etc. if added)
+        2. Entity / company registries (add when created): Wikidata, Crunchbase, F6S, Annuaire des Entreprises / Pappers
+        3. Product directories & review sites (add when listed): Product Hunt, G2, Capterra, Trustpilot, StackShare, app marketplaces
+    -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "@id": "https://essorsystems.com/#organization",
+        "name": "Essor Systems",
+        "url": "https://essorsystems.com",
+        "logo": {
+          "@type": "ImageObject",
+          "@id": "https://essorsystems.com/#logo",
+          "url": "https://essorsystems.com/favicon-light.png",
+          "contentUrl": "https://essorsystems.com/favicon-light.png",
+          "width": 400,
+          "height": 400,
+          "caption": "Essor Systems"
+        },
+        "image": "https://essorsystems.com/favicon-light.png",
+        "description": "Essor Systems connects Stripe, SAP, Chronopost, 3PLs, suppliers, and accounting ledgers to find unaccounted cents and recover lost margin.",
+        "email": "contact@essorsystems.com",
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "contactType": "sales",
+          "email": "contact@essorsystems.com",
+          "availableLanguage": ["English", "French"]
+        },
+        "founder": [
+          {
+            "@type": "Person",
+            "@id": "https://essorsystems.com/#founder-oscar-byrne",
+            "name": "Oscar Byrne",
+            "alternateName": "osbyrne",
+            "jobTitle": "Co-Founder",
+            "sameAs": ["https://x.com/osbyrneagain", "https://github.com/osbyrne"]
+          },
+          {
+            "@type": "Person",
+            "@id": "https://essorsystems.com/#founder-alix-brunet",
+            "name": "Alix Brunet",
+            "alternateName": "Malix",
+            "jobTitle": "Co-Founder",
+            "sameAs": ["https://x.com/Malix_Labs", "https://github.com/Malix-Labs"]
+          }
+        ],
+        "knowsAbout": [
+          "Financial Reconciliation",
+          "3PL Billing Audit",
+          "Carrier Invoice Auditing",
+          "ERP Reconciliation",
+          "Payment Fee Auditing"
+        ],
+        "sameAs": [
+          "https://www.linkedin.com/company/essor-systems",
+          "https://x.com/essor_systems",
+          "https://github.com/Essor-Systems"
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="r3f-root"></div>

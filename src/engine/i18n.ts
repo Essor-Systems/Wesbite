@@ -401,15 +401,6 @@ const [currency, setCurrency] = createSignal<DisplayCurrency>(detectDisplayCurre
 const translations = createMemo(() => TRANSLATIONS[locale()]);
 const numberLocale = createMemo(() => getNumberLocale(locale()));
 
-const wholeCurrencyFormatter = createMemo(
-  () =>
-    new Intl.NumberFormat(numberLocale(), {
-      style: 'currency',
-      currency: currency(),
-      maximumFractionDigits: 0,
-    }),
-);
-
 const centsCurrencyFormatter = createMemo(
   () =>
     new Intl.NumberFormat(numberLocale(), {
@@ -420,8 +411,6 @@ const centsCurrencyFormatter = createMemo(
     }),
 );
 
-const integerFormatter = createMemo(() => new Intl.NumberFormat(numberLocale()));
-
 const percentFormatter = createMemo(
   () =>
     new Intl.NumberFormat(numberLocale(), {
@@ -431,20 +420,45 @@ const percentFormatter = createMemo(
     }),
 );
 
+export interface CounterNumberFormat {
+  readonly prefix: string;
+  readonly suffix: string;
+  readonly separator: string;
+  readonly decimalSeparator: string;
+}
+
+const currencyFormatConfig = createMemo<CounterNumberFormat>(() => {
+  const parts = centsCurrencyFormatter().formatToParts(1234.56);
+  let prefix = '';
+  let suffix = '';
+  let separator = ',';
+  let decimalSeparator = '.';
+  let seenNumber = false;
+
+  for (const part of parts) {
+    if (part.type === 'integer' || part.type === 'fraction') {
+      seenNumber = true;
+    } else if (part.type === 'group') {
+      separator = part.value;
+    } else if (part.type === 'decimal') {
+      decimalSeparator = part.value;
+    } else if (!seenNumber) {
+      prefix += part.value;
+    } else {
+      suffix += part.value;
+    }
+  }
+
+  return { prefix, suffix, separator, decimalSeparator };
+});
+
 export const useLocale = () => locale;
 export const useCurrency = () => currency;
 export const useTranslations = () => translations;
-
-export function formatCurrency(amount: number): string {
-  return wholeCurrencyFormatter().format(amount);
-}
+export const useCurrencyFormatConfig = () => currencyFormatConfig;
 
 export function formatCentsAmount(cents: number): string {
   return centsCurrencyFormatter().format(cents / 100);
-}
-
-export function formatInteger(value: number): string {
-  return integerFormatter().format(value);
 }
 
 export function formatPercent(percentValue: number): string {

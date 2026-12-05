@@ -2,14 +2,7 @@ import { ArrowRight, PhoneCall } from '@lucide/solid';
 import { Effect, Result } from 'effect';
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { detectDefaultPhoneCountry, getPhoneCountries } from '../engine/countries';
-import {
-  formatCentsAmount,
-  formatCurrency,
-  formatInteger,
-  useCurrency,
-  useLocale,
-  useTranslations,
-} from '../engine/i18n';
+import { useCurrency, useCurrencyFormatConfig, useLocale, useTranslations } from '../engine/i18n';
 import {
   SOFTWARE_NODES,
   submitDemoRequest,
@@ -22,6 +15,7 @@ import {
   type ContactConfirmation,
   type VolumeBand,
 } from '../shared/contact';
+import { AnimatedCounter } from './AnimatedCounter';
 import { Button, RangeSlider, StackToggle } from './UiPrimitives';
 
 interface VaultRecoveryAndDemoProps {
@@ -36,17 +30,11 @@ interface VaultRecoveryAndDemoProps {
 
 const newSubmissionId = () => crypto.randomUUID();
 
-function formatCountdown(seconds: number): string {
-  const clamped = Math.max(0, seconds);
-  const mins = Math.floor(clamped / 60);
-  const secs = clamped % 60;
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
-
 export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
   const locale = useLocale();
   const currency = useCurrency();
   const t = useTranslations();
+  const currencyFormat = useCurrencyFormatConfig();
 
   const defaultPhoneCountry = createMemo(() => detectDefaultPhoneCountry(locale(), currency()));
   const phoneCountries = createMemo(() => getPhoneCountries(locale(), defaultPhoneCountry()));
@@ -160,17 +148,41 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
           </div>
 
           <div class="flex flex-col items-start gap-1.5 md:items-end md:gap-2">
-            <div class="font-mono text-3xl font-semibold tracking-tight text-foreground sm:text-5xl">
-              {formatCurrency(props.audit().annualLeakageUsd)}
+            <div class="inline-flex items-baseline font-mono text-3xl font-semibold tracking-tight text-foreground sm:text-5xl">
+              <AnimatedCounter
+                value={props.audit().annualLeakageUsd}
+                prefix={currencyFormat().prefix || undefined}
+                suffix={currencyFormat().suffix || undefined}
+                separator={currencyFormat().separator}
+                decimalSeparator={currencyFormat().decimalSeparator}
+                duration={0.55}
+              />
               <span class="ml-1.5 text-base font-normal text-muted">{t().demo.perYear}</span>
             </div>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-muted">
-              <span>
-                {formatCurrency(props.audit().monthlyLeakageUsd)} {t().demo.perMonth}
+              <span class="inline-flex items-center gap-1">
+                <AnimatedCounter
+                  value={props.audit().monthlyLeakageUsd}
+                  prefix={currencyFormat().prefix || undefined}
+                  suffix={currencyFormat().suffix || undefined}
+                  separator={currencyFormat().separator}
+                  decimalSeparator={currencyFormat().decimalSeparator}
+                  duration={0.5}
+                />
+                <span>{t().demo.perMonth}</span>
               </span>
               <span>·</span>
-              <span>
-                {formatCentsAmount(props.audit().centsPerOrder)} {t().demo.perOrder}
+              <span class="inline-flex items-center gap-1">
+                <AnimatedCounter
+                  value={props.audit().centsPerOrder / 100}
+                  decimals={2}
+                  prefix={currencyFormat().prefix || undefined}
+                  suffix={currencyFormat().suffix || undefined}
+                  separator={currencyFormat().separator}
+                  decimalSeparator={currencyFormat().decimalSeparator}
+                  duration={0.45}
+                />
+                <span>{t().demo.perOrder}</span>
               </span>
             </div>
           </div>
@@ -184,8 +196,14 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
               <div>
                 <div class="mb-1 flex items-center justify-between text-xs">
                   <span class="text-foreground-soft">{t().demo.monthlyOrdersLabel}</span>
-                  <span class="font-mono font-semibold text-foreground">
-                    {formatInteger(props.monthlyOrders())} {t().demo.perMonth}
+                  <span class="inline-flex items-center gap-1 font-mono font-semibold text-foreground">
+                    <AnimatedCounter
+                      value={props.monthlyOrders()}
+                      separator={currencyFormat().separator}
+                      decimalSeparator={currencyFormat().decimalSeparator}
+                      duration={0.4}
+                    />
+                    <span>{t().demo.perMonth}</span>
                   </span>
                 </div>
                 <RangeSlider
@@ -203,7 +221,14 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                 <div class="mb-1 flex items-center justify-between text-xs">
                   <span class="text-foreground-soft">{t().demo.avgOrderValueLabel}</span>
                   <span class="font-mono font-semibold text-foreground">
-                    {formatCurrency(props.avgOrderValue())}
+                    <AnimatedCounter
+                      value={props.avgOrderValue()}
+                      prefix={currencyFormat().prefix || undefined}
+                      suffix={currencyFormat().suffix || undefined}
+                      separator={currencyFormat().separator}
+                      decimalSeparator={currencyFormat().decimalSeparator}
+                      duration={0.4}
+                    />
                   </span>
                 </div>
                 <RangeSlider
@@ -241,9 +266,18 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                 {(cat) => (
                   <div class="flex items-center justify-between text-xs">
                     <span class="text-foreground-soft">{t().demo.breakdownLabels[cat.id]}</span>
-                    <span class="font-mono font-medium text-foreground">
-                      {formatCurrency(cat.annualUsd)}{' '}
-                      <span class="text-muted">({cat.sharePct}%)</span>
+                    <span class="inline-flex items-center gap-1.5 font-mono font-medium text-foreground">
+                      <AnimatedCounter
+                        value={cat.annualUsd}
+                        prefix={currencyFormat().prefix || undefined}
+                        suffix={currencyFormat().suffix || undefined}
+                        separator={currencyFormat().separator}
+                        decimalSeparator={currencyFormat().decimalSeparator}
+                        duration={0.5}
+                      />
+                      <span class="text-muted">
+                        (<AnimatedCounter value={cat.sharePct} suffix="%" duration={0.45} />)
+                      </span>
                     </span>
                   </div>
                 )}
@@ -456,8 +490,20 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                     <p class="font-mono text-xs text-muted">
                       {t().demo.confirmationEyebrow(receipt().referenceId)}
                     </p>
-                    <span class="rounded-full border border-border bg-background px-2.5 py-0.5 font-mono text-xs font-semibold text-foreground">
-                      {formatCountdown(secondsLeft())}
+                    <span class="inline-flex items-center rounded-full border border-border bg-background px-2.5 py-0.5 font-mono text-xs font-semibold text-foreground">
+                      <AnimatedCounter
+                        value={Math.floor(Math.max(0, secondsLeft()) / 60)}
+                        padStart={2}
+                        separator=""
+                        duration={0.4}
+                      />
+                      <span>:</span>
+                      <AnimatedCounter
+                        value={Math.max(0, secondsLeft()) % 60}
+                        padStart={2}
+                        separator=""
+                        duration={0.4}
+                      />
                     </span>
                   </div>
                   <h4 class="mt-2 text-lg font-semibold text-foreground">

@@ -13,18 +13,18 @@ interface BrandPillProps {
 }
 
 function BrandPill({ node, theme, position, width, height }: BrandPillProps) {
-  const texture = useMemo(() => createBrandPillTexture(node, theme), [node, theme]);
+  const handle = useMemo(() => createBrandPillTexture(node, theme), [node, theme]);
 
   useEffect(() => {
     return () => {
-      texture.dispose();
+      handle.dispose();
     };
-  }, [texture]);
+  }, [handle]);
 
   return (
     <mesh position={[position[0], position[1], position[2] + 0.08]}>
       <planeGeometry args={[width, height]} />
-      <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
+      <meshBasicMaterial map={handle.texture} transparent depthWrite={false} toneMapped={false} />
     </mesh>
   );
 }

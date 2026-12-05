@@ -16,6 +16,7 @@ import {
   useLiquidUiEnabled,
   useLiquidUiPreferences,
 } from '../engine/liquidUiPrefs';
+import { AnimatedCounter } from './AnimatedCounter';
 import { Button, RangeSlider } from './UiPrimitives';
 
 const glassControls = [
@@ -104,8 +105,12 @@ export function LiquidSettingsDialog(props: LiquidSettingsDialogProps) {
                         {t().liquidDialog.controls[control.key]}
                       </span>
                       <span class="font-mono text-muted">
-                        {liquidPreferences()[control.key]}
-                        {control.unit}
+                        <AnimatedCounter
+                          value={liquidPreferences()[control.key]}
+                          suffix={control.unit}
+                          separator=""
+                          duration={0.35}
+                        />
                       </span>
                     </div>
                     <RangeSlider
