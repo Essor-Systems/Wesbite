@@ -27,11 +27,8 @@ function ParallaxCameraRig() {
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
-    scrollState.smoothedScrollY = THREE.MathUtils.lerp(
-      scrollState.smoothedScrollY,
-      scrollState.scrollY,
-      1 - Math.exp(-12 * dt),
-    );
+    const liveScrollY = Math.max(0, Math.min(scrollState.maxScroll, window.scrollY));
+    scrollState.scrollY = liveScrollY;
 
     smoothedTilt.current.x = THREE.MathUtils.lerp(
       smoothedTilt.current.x,
@@ -46,7 +43,7 @@ function ParallaxCameraRig() {
 
     const visH = getVisibleWorldHeight();
     const vh = Math.max(1, scrollState.viewportHeight);
-    const camY = -(scrollState.smoothedScrollY / vh) * visH * PARALLAX_FACTOR;
+    const camY = -(liveScrollY / vh) * visH * PARALLAX_FACTOR;
 
     camera.position.set(
       smoothedTilt.current.x * 0.24,
@@ -119,7 +116,6 @@ export function LeakageScene() {
     };
 
     syncMetrics();
-    scrollState.smoothedScrollY = scrollState.scrollY;
 
     window.addEventListener('scroll', handleScroll, { passive: true });
     window.addEventListener('resize', syncMetrics, { passive: true });
@@ -144,7 +140,7 @@ export function LeakageScene() {
     };
   }, []);
 
-  const bgColor = theme === 'dark' ? '#0a0a0a' : '#f5f5f5';
+  const bgColor = theme === 'dark' ? '#000000' : '#ffffff';
 
   return (
     <div className="pointer-events-none fixed inset-0 z-0 h-lvh w-full" aria-hidden="true">

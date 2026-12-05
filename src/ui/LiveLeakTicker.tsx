@@ -57,7 +57,7 @@ export function LiveLeakTicker() {
       <div class="mt-6 grid gap-3 border-b border-border-subtle pb-6 md:grid-cols-3">
         <For each={LEAK_PILLARS}>
           {(pillar) => (
-            <div class="rounded-2xl border border-border-subtle bg-surface p-4">
+            <div class="rounded-2xl border border-border-subtle bg-background p-4">
               <div class="font-mono text-2xl font-semibold text-foreground">{pillar.stat}</div>
               <div class="mt-1.5 text-sm font-medium text-foreground">{pillar.title}</div>
               <p class="mt-1 text-xs leading-relaxed text-muted">{pillar.detail}</p>
@@ -75,7 +75,7 @@ export function LiveLeakTicker() {
                   <span>{item.source}</span>
                   <span class="text-muted">→</span>
                   <span>{item.target}</span>
-                  <span class="rounded border border-border-subtle bg-surface px-1.5 py-0.5 font-mono text-[10px] text-muted">
+                  <span class="rounded border border-border-subtle bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted">
                     {item.invoiceRef}
                   </span>
                 </div>

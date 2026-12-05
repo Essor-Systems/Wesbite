@@ -35,8 +35,8 @@ export function createBrandPillTexture(node: SoftwareNode, theme: ThemeMode): TH
 
   const isDark = theme === 'dark';
   const ink = isDark ? '#EDEDED' : '#141414';
-  const pillFill = isDark ? '#141414' : '#FFFFFF';
-  const pillStroke = isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.11)';
+  const pillFill = isDark ? '#000000' : '#FFFFFF';
+  const pillStroke = isDark ? 'rgba(255, 255, 255, 0.18)' : 'rgba(0, 0, 0, 0.12)';
 
   // Flat monochrome pill capsule body (no gradient shading)
   const pad = 10;

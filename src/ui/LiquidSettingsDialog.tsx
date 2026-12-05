@@ -56,7 +56,7 @@ export function LiquidSettingsDialog(props: LiquidSettingsDialogProps) {
             </div>
             <DialogClose
               aria-label="Close"
-              class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-transparent text-muted transition-colors hover:bg-surface hover:text-foreground"
+              class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-background text-muted transition-colors hover:border-border-strong hover:text-foreground"
             >
               <X size={15} stroke-width={1.5} aria-hidden="true" />
             </DialogClose>
@@ -78,8 +78,8 @@ export function LiquidSettingsDialog(props: LiquidSettingsDialogProps) {
                   setLiquidUiPreferences({ mode: selected ? 'on' : 'off' })
                 }
                 class={[
-                  'relative inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full border border-border transition-colors duration-150',
-                  liquidEnabled() ? 'bg-primary' : 'bg-surface',
+                  'relative inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-150',
+                  liquidEnabled() ? 'border-primary bg-primary' : 'border-border bg-background',
                 ]}
               >
                 <SwitchThumb

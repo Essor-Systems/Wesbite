@@ -225,7 +225,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
               when={confirmation()}
               fallback={
                 <div>
-                  <div class="mb-5 rounded-2xl border border-border bg-surface p-4">
+                  <div class="mb-5 rounded-2xl border border-border bg-background p-4">
                     <div class="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium tracking-wide text-foreground uppercase">
                       <PhoneCall size={13} stroke-width={1.75} aria-hidden="true" />
                       <span>60-second callback challenge</span>
@@ -396,7 +396,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                       {(msg) => (
                         <p
                           role="alert"
-                          class="rounded-xl border border-error/30 bg-error/10 px-3.5 py-2 text-xs text-error"
+                          class="rounded-xl border border-error/40 bg-background px-3.5 py-2 text-xs text-error"
                         >
                           {msg()}
                         </p>
@@ -423,7 +423,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                     <p class="font-mono text-xs text-muted">
                       Challenge accepted · {receipt().referenceId}
                     </p>
-                    <span class="rounded-full border border-border bg-surface px-2.5 py-0.5 font-mono text-xs font-semibold text-foreground">
+                    <span class="rounded-full border border-border bg-background px-2.5 py-0.5 font-mono text-xs font-semibold text-foreground">
                       {formatCountdown(secondsLeft())}
                     </span>
                   </div>

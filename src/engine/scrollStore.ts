@@ -10,7 +10,6 @@ export interface ScrollState {
   scrollY: number;
   maxScroll: number;
   viewportHeight: number;
-  smoothedScrollY: number;
   tiltX: number;
   tiltY: number;
   tapImpulse: TapImpulse | null;
@@ -28,7 +27,6 @@ export const scrollState: ScrollState = {
   scrollY: 0,
   maxScroll: 1,
   viewportHeight: typeof window !== 'undefined' ? window.innerHeight : 900,
-  smoothedScrollY: 0,
   tiltX: 0,
   tiltY: 0,
   tapImpulse: null,

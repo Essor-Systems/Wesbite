@@ -75,7 +75,7 @@ export function LostCoins({ theme, layout }: { theme: ThemeMode; layout: Respons
     const dt = Math.min(delta, 0.05);
     const scrollProgress = Math.max(
       0,
-      Math.min(1, scrollState.smoothedScrollY / Math.max(1, scrollState.maxScroll)),
+      Math.min(1, scrollState.scrollY / Math.max(1, scrollState.maxScroll)),
     );
 
     const fallFactor = Math.max(0, 1 - scrollProgress / STOP_FALLING_SCROLL);

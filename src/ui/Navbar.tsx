@@ -3,8 +3,9 @@ import { Sun } from '@lucide/solid';
 import { LiquidGlass } from './LiquidGlass';
 import { LiquidSettingsDialog } from './LiquidSettingsDialog';
 
-const FOLLOW_DISTANCE = 140; // px of downward scroll where the bar follows before detaching
+const FOLLOW_DISTANCE = 560; // px of downward scroll where the bar follows before detaching
 const HIDE_OFFSET = 96; // px tucked cleanly just above the top edge of the viewport
+const HIDE_SCROLL_DIVISOR = 4; // quadruple downward scroll distance required to hide the bar
 
 export function Navbar() {
   const [settingsOpen, setSettingsOpen] = createSignal(false);
@@ -28,8 +29,12 @@ export function Navbar() {
 
     // Initialize offset cleanly if page loads mid-scroll
     if (lastY > FOLLOW_DISTANCE) {
-      targetOffset = -HIDE_OFFSET;
-      currentOffset = -HIDE_OFFSET;
+      const initialOffset = Math.max(
+        -HIDE_OFFSET,
+        -((lastY - FOLLOW_DISTANCE) / HIDE_SCROLL_DIVISOR),
+      );
+      targetOffset = initialOffset;
+      currentOffset = initialOffset;
       if (headerEl) {
         headerEl.style.transform = `translate3d(0, ${currentOffset}px, 0)`;
       }
@@ -44,8 +49,8 @@ export function Navbar() {
         // Near the top (first FOLLOW_DISTANCE px): bar follows the viewport cleanly
         targetOffset = 0;
       } else if (delta > 0) {
-        // Scrolling down past FOLLOW_DISTANCE: bar detaches and scrolls off 1:1 like a static element
-        targetOffset = Math.max(-HIDE_OFFSET, targetOffset - delta);
+        // Scrolling down past FOLLOW_DISTANCE: bar detaches and scrolls off gradually (4x scroll distance)
+        targetOffset = Math.max(-HIDE_OFFSET, targetOffset - delta / HIDE_SCROLL_DIVISOR);
       } else if (delta < 0) {
         // Scrolling back up: bar reappears from just above the top edge and glides back into place
         targetOffset = Math.min(0, targetOffset - delta);
@@ -113,7 +118,7 @@ export function Navbar() {
               class={[
                 'flex size-9 cursor-pointer items-center justify-center rounded-full border transition-colors duration-150 sm:size-8',
                 settingsOpen()
-                  ? 'border-border-strong bg-surface text-foreground'
+                  ? 'border-border-strong bg-background text-foreground'
                   : 'border-transparent bg-transparent text-muted hover:bg-surface/60 hover:text-foreground',
               ]}
             >

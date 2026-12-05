@@ -18,7 +18,7 @@ const baseBtn =
 
 const variants: Record<ButtonVariant, string> = {
   primary: 'bg-primary text-primary-foreground border-primary hover:opacity-90',
-  secondary: 'bg-surface-raised text-foreground border-border hover:bg-surface-hover',
+  secondary: 'bg-surface-raised text-foreground border-border hover:border-border-strong',
   ghost:
     'bg-transparent text-foreground-soft border-transparent hover:text-foreground hover:bg-surface',
 };
@@ -89,7 +89,7 @@ export function RangeSlider(props: RangeSliderProps) {
       }}
     >
       <SliderControl class="relative flex min-h-10 cursor-pointer touch-none items-center select-none sm:min-h-7">
-        <SliderTrack class="relative h-1.5 w-full rounded-full border border-border bg-surface">
+        <SliderTrack class="relative h-1.5 w-full rounded-full border border-border bg-background">
           <SliderIndicator class="h-full rounded-full bg-primary" />
           <SliderThumb
             ref={(el) => {
@@ -121,7 +121,7 @@ export function StackToggle(props: StackToggleProps) {
         'inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors duration-150 select-none sm:min-h-0 sm:px-3',
         props.pressed
           ? 'border-border-strong bg-surface-raised text-foreground shadow-xs'
-          : 'border-border-subtle bg-transparent text-muted hover:border-border hover:text-foreground-soft',
+          : 'border-border-subtle bg-background text-muted hover:border-border hover:text-foreground-soft',
       ]}
     >
       <span
