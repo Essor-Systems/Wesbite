@@ -5,6 +5,7 @@ import { BrandNodes } from './BrandNodes';
 import { TrackingLines } from './TrackingLines';
 import { LostCoins } from './LostCoins';
 import { buildResponsiveLayout } from './layout';
+import type { CurrencySymbol } from '../engine/locale';
 import {
   CAMERA_FOV,
   CAMERA_Z,
@@ -12,6 +13,7 @@ import {
   SCENE_PLANE_Z,
   getVisibleWorldHeight,
   scrollState,
+  subscribeCurrencySymbol,
   subscribeTheme,
   triggerTapImpulse,
   type ThemeMode,
@@ -60,7 +62,13 @@ function ParallaxCameraRig() {
  * Computes exact frustum dimensions at SCENE_PLANE_Z whenever the viewport
  * resizes or rotates, keeping all 10 pills and straight wires framed cleanly.
  */
-function ResponsiveStage({ theme }: { theme: ThemeMode }) {
+function ResponsiveStage({
+  theme,
+  currencySymbol,
+}: {
+  theme: ThemeMode;
+  currencySymbol: CurrencySymbol;
+}) {
   const { size, camera } = useThree();
   const getCurrentViewport = useThree((s) => s.viewport.getCurrentViewport);
 
@@ -75,16 +83,20 @@ function ResponsiveStage({ theme }: { theme: ThemeMode }) {
     <>
       <TrackingLines theme={theme} layout={layout} />
       <BrandNodes theme={theme} layout={layout} />
-      <LostCoins theme={theme} layout={layout} />
+      <LostCoins theme={theme} currencySymbol={currencySymbol} layout={layout} />
     </>
   );
 }
 
 export function LeakageScene() {
   const [theme, setTheme] = useState<ThemeMode>(() => scrollState.theme);
+  const [currencySymbol, setCurrencySymbol] = useState<CurrencySymbol>(
+    () => scrollState.currencySymbol,
+  );
 
   useEffect(() => {
-    const unsub = subscribeTheme(setTheme);
+    const unsubTheme = subscribeTheme(setTheme);
+    const unsubCurrency = subscribeCurrencySymbol(setCurrencySymbol);
 
     const syncMetrics = () => {
       // Use documentElement.clientHeight to stay steady when mobile browser chrome shows/hides
@@ -130,7 +142,8 @@ export function LeakageScene() {
     }
 
     return () => {
-      unsub();
+      unsubTheme();
+      unsubCurrency();
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('resize', syncMetrics);
       window.removeEventListener('orientationchange', syncMetrics);
@@ -156,7 +169,7 @@ export function LeakageScene() {
         <color attach="background" args={[bgColor]} />
 
         <ParallaxCameraRig />
-        <ResponsiveStage theme={theme} />
+        <ResponsiveStage theme={theme} currencySymbol={currencySymbol} />
       </Canvas>
     </div>
   );

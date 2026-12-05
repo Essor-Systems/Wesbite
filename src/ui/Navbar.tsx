@@ -1,5 +1,6 @@
 import { createEffect, createSignal, onSettled } from 'solid-js';
 import { Sun } from '@lucide/solid';
+import { useTranslations } from '../engine/i18n';
 import { LiquidGlass } from './LiquidGlass';
 import { LiquidSettingsDialog } from './LiquidSettingsDialog';
 
@@ -8,6 +9,7 @@ const HIDE_OFFSET = 96; // px tucked cleanly just above the top edge of the view
 const HIDE_SCROLL_DIVISOR = 4; // quadruple downward scroll distance required to hide the bar
 
 export function Navbar() {
+  const t = useTranslations();
   const [settingsOpen, setSettingsOpen] = createSignal(false);
   let headerEl: HTMLElement | undefined;
 
@@ -101,18 +103,18 @@ export function Navbar() {
 
           <nav class="hidden items-center gap-6 text-xs font-medium text-muted md:flex">
             <a href="#leaks" class="transition-colors hover:text-foreground">
-              Where it leaks
+              {t().nav.leaks}
             </a>
             <a href="#demo" class="transition-colors hover:text-foreground">
-              Estimate &amp; demo
+              {t().nav.estimateAndDemo}
             </a>
           </nav>
 
           <div class="flex items-center gap-2">
             <button
               type="button"
-              title="Liquid UI settings"
-              aria-label="Liquid UI settings"
+              title={t().nav.liquidSettings}
+              aria-label={t().nav.liquidSettings}
               aria-pressed={settingsOpen() ? 'true' : 'false'}
               onClick={() => setSettingsOpen(true)}
               class={[
@@ -129,7 +131,7 @@ export function Navbar() {
               href="#demo"
               class="inline-flex min-h-8 items-center rounded-full border border-primary bg-primary px-3.5 text-xs font-medium text-primary-foreground no-underline transition-opacity hover:opacity-90"
             >
-              Book a demo
+              {t().nav.bookDemo}
             </a>
           </div>
         </LiquidGlass>

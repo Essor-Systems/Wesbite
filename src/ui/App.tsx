@@ -1,5 +1,6 @@
 import { createMemo, createSignal } from 'solid-js';
 import { Effect } from 'effect';
+import { useTranslations } from '../engine/i18n';
 import { computeLeakageAudit } from '../engine/leakageEngine';
 import { SystemTheme } from './ThemeSync';
 import { Navbar } from './Navbar';
@@ -7,6 +8,7 @@ import { LiveLeakTicker } from './LiveLeakTicker';
 import { VaultRecoveryAndDemo } from './VaultRecoveryAndDemo';
 
 export function App() {
+  const t = useTranslations();
   const [monthlyOrders, setMonthlyOrders] = createSignal(45_000);
   const [avgOrderValue, setAvgOrderValue] = createSignal(85);
   const [selectedTools, setSelectedTools] = createSignal<string[]>([
@@ -57,13 +59,11 @@ export function App() {
 
           <div class="relative mx-auto max-w-[20rem] text-center sm:max-w-2xl">
             <h1 class="text-[2rem] leading-[1.08] font-semibold tracking-tight text-foreground sm:text-6xl sm:leading-[1.06]">
-              Stop losing cents in the operational sauce.
+              {t().hero.title}
             </h1>
 
             <p class="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-foreground-soft sm:mt-5 sm:text-lg">
-              Pennies slip quietly between your 3PLs, carriers, suppliers, SAP, and accounting
-              ledger. Essor Systems connects your stack, traces every unaccounted coin, and recovers
-              what you&apos;re owed.
+              {t().hero.subtitle}
             </p>
 
             <div class="mt-6 flex flex-wrap items-center justify-center gap-3 sm:mt-8">
@@ -71,7 +71,7 @@ export function App() {
                 href="#demo"
                 class="inline-flex min-h-11 items-center rounded-full border border-primary bg-primary px-6 text-sm font-medium text-primary-foreground no-underline transition-opacity hover:opacity-90"
               >
-                Claim your free audit
+                {t().hero.cta}
               </a>
             </div>
           </div>

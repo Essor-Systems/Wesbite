@@ -3,8 +3,10 @@ import {
   ContactRequestSchema,
   type ContactApiResponse,
   type ContactConfirmation,
+  type ContactFailureReason,
   type SupportedPlatform,
 } from '../shared/contact';
+import type { BreakdownCategoryId, LeakEventId, ValidationErrorKey } from './i18n';
 
 export interface SoftwareNode {
   readonly id: string;
@@ -20,6 +22,7 @@ export interface DataLink {
 
 export interface LeakEvent {
   readonly id: string;
+  readonly eventKey: LeakEventId;
   readonly source: string;
   readonly target: string;
   readonly leakCents: number;
@@ -58,6 +61,7 @@ export const DATA_LINKS: readonly DataLink[] = [
 export const LIVE_LEAK_FEED: readonly LeakEvent[] = [
   {
     id: 'lk-01',
+    eventKey: 'lk-01',
     source: 'Chronopost',
     target: 'SAP',
     leakCents: 184,
@@ -66,6 +70,7 @@ export const LIVE_LEAK_FEED: readonly LeakEvent[] = [
   },
   {
     id: 'lk-02',
+    eventKey: 'lk-02',
     source: 'Stripe',
     target: 'Xero',
     leakCents: 67,
@@ -74,6 +79,7 @@ export const LIVE_LEAK_FEED: readonly LeakEvent[] = [
   },
   {
     id: 'lk-03',
+    eventKey: 'lk-03',
     source: 'ShipBob',
     target: 'NetSuite',
     leakCents: 245,
@@ -82,6 +88,7 @@ export const LIVE_LEAK_FEED: readonly LeakEvent[] = [
   },
   {
     id: 'lk-04',
+    eventKey: 'lk-04',
     source: 'DHL',
     target: 'SAP',
     leakCents: 412,
@@ -90,6 +97,7 @@ export const LIVE_LEAK_FEED: readonly LeakEvent[] = [
   },
   {
     id: 'lk-05',
+    eventKey: 'lk-05',
     source: 'SAP',
     target: 'QuickBooks',
     leakCents: 93,
@@ -98,6 +106,7 @@ export const LIVE_LEAK_FEED: readonly LeakEvent[] = [
   },
   {
     id: 'lk-06',
+    eventKey: 'lk-06',
     source: 'FedEx',
     target: 'NetSuite',
     leakCents: 318,
@@ -106,6 +115,7 @@ export const LIVE_LEAK_FEED: readonly LeakEvent[] = [
   },
   {
     id: 'lk-07',
+    eventKey: 'lk-07',
     source: 'Shopify',
     target: 'Stripe',
     leakCents: 54,
@@ -114,6 +124,7 @@ export const LIVE_LEAK_FEED: readonly LeakEvent[] = [
   },
   {
     id: 'lk-08',
+    eventKey: 'lk-08',
     source: 'ShipBob',
     target: 'Chronopost',
     leakCents: 139,
@@ -129,7 +140,7 @@ export interface AuditSimulationInput {
 }
 
 export interface AuditCategoryBreakdown {
-  readonly id: string;
+  readonly id: BreakdownCategoryId;
   readonly label: string;
   readonly annualUsd: number;
   readonly sharePct: number;
@@ -209,10 +220,13 @@ export const computeLeakageAudit = (
     });
   });
 
+export type DemoSubmissionErrorCode = ValidationErrorKey | ContactFailureReason;
+
 export class DemoSubmissionError extends Schema.TaggedError<DemoSubmissionError>()(
   'DemoSubmissionError',
   {
     field: Schema.String,
+    code: Schema.String,
     message: Schema.String,
   },
 ) {}
@@ -227,35 +241,41 @@ export const submitDemoRequest = (
         if (msg.includes('workEmail')) {
           return new DemoSubmissionError({
             field: 'workEmail',
+            code: 'workEmail',
             message: 'Enter a valid work email address.',
           });
         }
         if (msg.includes('phone')) {
           return new DemoSubmissionError({
             field: 'phone',
+            code: 'phone',
             message: 'Enter a valid callback phone number.',
           });
         }
         if (msg.includes('fullName')) {
           return new DemoSubmissionError({
             field: 'fullName',
+            code: 'fullName',
             message: 'Please enter your full name.',
           });
         }
         if (msg.includes('company')) {
           return new DemoSubmissionError({
             field: 'company',
+            code: 'company',
             message: 'Please enter your company name.',
           });
         }
         if (msg.includes('stack')) {
           return new DemoSubmissionError({
             field: 'stack',
+            code: 'stack',
             message: 'Select at least one system in your stack.',
           });
         }
         return new DemoSubmissionError({
           field: 'form',
+          code: 'form',
           message: 'Please fill out all required fields.',
         });
       }),
@@ -272,6 +292,7 @@ export const submitDemoRequest = (
         if (!body) {
           throw new DemoSubmissionError({
             field: 'form',
+            code: 'unexpected',
             message: 'Unexpected response from the server. Please try again.',
           });
         }
@@ -282,6 +303,7 @@ export const submitDemoRequest = (
           ? error
           : new DemoSubmissionError({
               field: 'form',
+              code: 'network',
               message:
                 'Network error while sending your request. Please try again or email contact@essorsystems.com.',
             }),
@@ -290,19 +312,10 @@ export const submitDemoRequest = (
     if (!data.ok) {
       return yield* new DemoSubmissionError({
         field: 'form',
+        code: data.reason,
         message: data.message,
       });
     }
 
     return data.confirmation;
   });
-
-const USD_FORMATTER = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  maximumFractionDigits: 0,
-});
-
-export const formatUsd = (amount: number): string => USD_FORMATTER.format(amount);
-
-export const formatCents = (cents: number): string => `$${(cents / 100).toFixed(2)}`;

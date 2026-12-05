@@ -1,29 +1,20 @@
-import { For, createSignal, onSettled } from 'solid-js';
-import { LIVE_LEAK_FEED, formatCents, type LeakEvent } from '../engine/leakageEngine';
-
-const LEAK_PILLARS = [
-  {
-    stat: '$0.42',
-    title: 'Payments & FX',
-    detail: 'Gateway fee splits, partial refunds, and currency rounding across Stripe and Shopify.',
-  },
-  {
-    stat: '3.4%',
-    title: '3PL & carriers',
-    detail:
-      'Dimensional weight bumps, duplicate pick fees, and missed SLA credits across Chronopost, DHL, FedEx, and ShipBob.',
-  },
-  {
-    stat: '1.8%',
-    title: 'ERP & suppliers',
-    detail:
-      'Unit-price drift, unapplied volume rebates, and auto-approved invoice lines across SAP, NetSuite, Xero, and QuickBooks.',
-  },
-] as const;
+import { For, createMemo, createSignal, onSettled } from 'solid-js';
+import { formatCentsAmount, formatPercent, useTranslations } from '../engine/i18n';
+import { LIVE_LEAK_FEED, type LeakEvent } from '../engine/leakageEngine';
 
 export function LiveLeakTicker() {
+  const t = useTranslations();
   const [rows, setRows] = createSignal<readonly LeakEvent[]>(LIVE_LEAK_FEED.slice(0, 5));
   let cursor = 5;
+
+  const pillars = createMemo(() => {
+    const copy = t().leaks.pillars;
+    return [
+      { stat: formatCentsAmount(42), title: copy[0].title, detail: copy[0].detail },
+      { stat: formatPercent(3.4), title: copy[1].title, detail: copy[1].detail },
+      { stat: formatPercent(1.8), title: copy[2].title, detail: copy[2].detail },
+    ] as const;
+  });
 
   onSettled(() => {
     const id = window.setInterval(() => {
@@ -46,16 +37,13 @@ export function LiveLeakTicker() {
     >
       <div class="max-w-2xl">
         <h2 class="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-          Where cents disappear across your stack.
+          {t().leaks.title}
         </h2>
-        <p class="mt-2 text-sm leading-relaxed text-foreground-soft">
-          We cross-check every payout, carrier manifest, 3PL ticket, and ERP invoice down to the
-          cent—and surface discrepancies humans miss.
-        </p>
+        <p class="mt-2 text-sm leading-relaxed text-foreground-soft">{t().leaks.subtitle}</p>
       </div>
 
       <div class="mt-6 grid gap-3 border-b border-border-subtle pb-6 md:grid-cols-3">
-        <For each={LEAK_PILLARS}>
+        <For each={pillars()}>
           {(pillar) => (
             <div class="rounded-2xl border border-border-subtle bg-background p-4">
               <div class="font-mono text-2xl font-semibold text-foreground">{pillar.stat}</div>
@@ -79,14 +67,14 @@ export function LiveLeakTicker() {
                     {item.invoiceRef}
                   </span>
                 </div>
-                <p class="mt-0.5 text-xs text-muted">{item.reason}</p>
+                <p class="mt-0.5 text-xs text-muted">{t().leaks.feedReasons[item.eventKey]}</p>
               </div>
 
               <div class="flex items-center gap-3 sm:justify-end">
                 <span class="font-mono text-xs font-semibold text-foreground">
-                  -{formatCents(item.leakCents)}
+                  -{formatCentsAmount(item.leakCents)}
                 </span>
-                <span class="font-mono text-[11px] text-muted-faint">Flagged</span>
+                <span class="font-mono text-[11px] text-muted-faint">{t().leaks.flagged}</span>
               </div>
             </div>
           )}

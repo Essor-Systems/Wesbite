@@ -1,13 +1,20 @@
 import { ArrowRight, PhoneCall } from '@lucide/solid';
 import { Effect, Result } from 'effect';
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
-import { phoneCountries } from '../engine/countries';
+import { detectDefaultPhoneCountry, getPhoneCountries } from '../engine/countries';
+import {
+  formatCentsAmount,
+  formatCurrency,
+  formatInteger,
+  useCurrency,
+  useLocale,
+  useTranslations,
+} from '../engine/i18n';
 import {
   SOFTWARE_NODES,
-  formatCents,
-  formatUsd,
   submitDemoRequest,
   type AuditSimulationResult,
+  type DemoSubmissionErrorCode,
 } from '../engine/leakageEngine';
 import {
   CALLBACK_CHALLENGE_SECONDS,
@@ -37,9 +44,16 @@ function formatCountdown(seconds: number): string {
 }
 
 export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
+  const locale = useLocale();
+  const currency = useCurrency();
+  const t = useTranslations();
+
+  const defaultPhoneCountry = createMemo(() => detectDefaultPhoneCountry(locale(), currency()));
+  const phoneCountries = createMemo(() => getPhoneCountries(locale(), defaultPhoneCountry()));
+
   const [fullName, setFullName] = createSignal('');
   const [workEmail, setWorkEmail] = createSignal('');
-  const [phoneCountry, setPhoneCountry] = createSignal('FR');
+  const [phoneCountry, setPhoneCountry] = createSignal<string>(defaultPhoneCountry());
   const [phone, setPhone] = createSignal('');
   const [company, setCompany] = createSignal('');
   const [volumeBand, setVolumeBand] = createSignal<VolumeBand>(VOLUME_BANDS[1]);
@@ -47,9 +61,19 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
   const [website, setWebsite] = createSignal('');
   const [submissionId, setSubmissionId] = createSignal(newSubmissionId());
   const [submitting, setSubmitting] = createSignal(false);
-  const [errorMessage, setErrorMessage] = createSignal<string | null>(null);
+  const [errorState, setErrorState] = createSignal<{
+    code: string;
+    fallbackMessage: string;
+  } | null>(null);
   const [confirmation, setConfirmation] = createSignal<ContactConfirmation | null>(null);
   const [secondsLeft, setSecondsLeft] = createSignal(CALLBACK_CHALLENGE_SECONDS);
+
+  const errorMessage = createMemo(() => {
+    const err = errorState();
+    if (!err) return null;
+    const errors = t().errors;
+    return err.code in errors ? errors[err.code as DemoSubmissionErrorCode] : err.fallbackMessage;
+  });
 
   const selectedNames = createMemo(() => {
     const selectedSet = new Set(props.selectedTools());
@@ -77,7 +101,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
   async function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
     if (submitting()) return;
-    setErrorMessage(null);
+    setErrorState(null);
     setSubmitting(true);
 
     const outcome = await Effect.runPromise(
@@ -103,7 +127,10 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
     setSubmitting(false);
 
     if (Result.isFailure(outcome)) {
-      setErrorMessage(outcome.failure.message);
+      setErrorState({
+        code: outcome.failure.code,
+        fallbackMessage: outcome.failure.message,
+      });
     } else {
       setConfirmation(outcome.success);
     }
@@ -111,7 +138,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
 
   function handleReset() {
     setConfirmation(null);
-    setErrorMessage(null);
+    setErrorState(null);
     setFullName('');
     setWorkEmail('');
     setPhone('');
@@ -128,19 +155,23 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
         <div class="flex flex-col gap-4 border-b border-border-subtle pb-6 md:flex-row md:items-end md:justify-between md:pb-8">
           <div>
             <h2 class="text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">
-              That&apos;s how much you&apos;re losing.
+              {t().demo.title}
             </h2>
           </div>
 
           <div class="flex flex-col items-start gap-1.5 md:items-end md:gap-2">
             <div class="font-mono text-3xl font-semibold tracking-tight text-foreground sm:text-5xl">
-              {formatUsd(props.audit().annualLeakageUsd)}
-              <span class="ml-1.5 text-base font-normal text-muted">/yr</span>
+              {formatCurrency(props.audit().annualLeakageUsd)}
+              <span class="ml-1.5 text-base font-normal text-muted">{t().demo.perYear}</span>
             </div>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-muted">
-              <span>{formatUsd(props.audit().monthlyLeakageUsd)} / mo</span>
+              <span>
+                {formatCurrency(props.audit().monthlyLeakageUsd)} {t().demo.perMonth}
+              </span>
               <span>·</span>
-              <span>{formatCents(props.audit().centsPerOrder)} per order</span>
+              <span>
+                {formatCentsAmount(props.audit().centsPerOrder)} {t().demo.perOrder}
+              </span>
             </div>
           </div>
         </div>
@@ -152,14 +183,14 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
             <div class="space-y-5">
               <div>
                 <div class="mb-1 flex items-center justify-between text-xs">
-                  <span class="text-foreground-soft">Monthly orders / shipments</span>
+                  <span class="text-foreground-soft">{t().demo.monthlyOrdersLabel}</span>
                   <span class="font-mono font-semibold text-foreground">
-                    {props.monthlyOrders().toLocaleString()} / mo
+                    {formatInteger(props.monthlyOrders())} {t().demo.perMonth}
                   </span>
                 </div>
                 <RangeSlider
                   id="orders-slider"
-                  label="Monthly orders"
+                  label={t().demo.monthlyOrdersAria}
                   min={5000}
                   max={250000}
                   step={5000}
@@ -170,14 +201,14 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
 
               <div>
                 <div class="mb-1 flex items-center justify-between text-xs">
-                  <span class="text-foreground-soft">Average order value</span>
+                  <span class="text-foreground-soft">{t().demo.avgOrderValueLabel}</span>
                   <span class="font-mono font-semibold text-foreground">
-                    ${props.avgOrderValue()}
+                    {formatCurrency(props.avgOrderValue())}
                   </span>
                 </div>
                 <RangeSlider
                   id="aov-slider"
-                  label="Average order value"
+                  label={t().demo.avgOrderValueAria}
                   min={25}
                   max={450}
                   step={5}
@@ -189,7 +220,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
 
             <div class="mt-6">
               <span class="text-xs font-medium text-muted">
-                Connected systems ({props.selectedTools().length})
+                {t().demo.connectedSystems(props.selectedTools().length)}
               </span>
               <div class="mt-2.5 flex flex-wrap gap-2">
                 <For each={SOFTWARE_NODES}>
@@ -209,9 +240,10 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
               <For each={props.audit().breakdown}>
                 {(cat) => (
                   <div class="flex items-center justify-between text-xs">
-                    <span class="text-foreground-soft">{cat.label}</span>
+                    <span class="text-foreground-soft">{t().demo.breakdownLabels[cat.id]}</span>
                     <span class="font-mono font-medium text-foreground">
-                      {formatUsd(cat.annualUsd)} <span class="text-muted">({cat.sharePct}%)</span>
+                      {formatCurrency(cat.annualUsd)}{' '}
+                      <span class="text-muted">({cat.sharePct}%)</span>
                     </span>
                   </div>
                 )}
@@ -228,21 +260,20 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                   <div class="mb-5 rounded-2xl border border-border bg-background p-4">
                     <div class="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium tracking-wide text-foreground uppercase">
                       <PhoneCall size={13} stroke-width={1.75} aria-hidden="true" />
-                      <span>60-second callback challenge</span>
+                      <span>{t().demo.challengeBadge}</span>
                     </div>
                     <h3 class="mt-1.5 text-lg font-semibold tracking-tight text-foreground">
-                      We call you back in 60 seconds.
+                      {t().demo.challengeTitle}
                     </h3>
                     <p class="mt-1 text-xs leading-relaxed text-foreground-soft">
-                      Put us to the test — drop your number and stack, and we&apos;ll call you back
-                      within a minute to kick off your free leakage audit.
+                      {t().demo.challengeBody}
                     </p>
                   </div>
 
                   <form onSubmit={handleSubmit} class="space-y-4">
                     {/* Honeypot field to block automated spam without affecting visitors */}
                     <div class="sr-only" aria-hidden="true">
-                      <label for="demo-website">Website</label>
+                      <label for="demo-website">{t().demo.websiteHoneypot}</label>
                       <input
                         id="demo-website"
                         name="website"
@@ -257,7 +288,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                     <div class="grid gap-4 sm:grid-cols-2">
                       <div>
                         <label for="demo-name" class="mb-1.5 block text-xs font-medium text-muted">
-                          Full name *
+                          {t().demo.fullNameLabel}
                         </label>
                         <input
                           id="demo-name"
@@ -269,14 +300,14 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                           autocomplete="name"
                           value={fullName()}
                           onInput={(e) => setFullName(e.currentTarget.value)}
-                          placeholder="Camille Laurent"
+                          placeholder={t().demo.fullNamePlaceholder}
                           class="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-[16px] text-foreground placeholder:text-muted-faint outline-none transition-colors focus:border-border-strong sm:text-sm"
                         />
                       </div>
 
                       <div>
                         <label for="demo-email" class="mb-1.5 block text-xs font-medium text-muted">
-                          Work email *
+                          {t().demo.workEmailLabel}
                         </label>
                         <input
                           id="demo-email"
@@ -287,7 +318,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                           autocomplete="email"
                           value={workEmail()}
                           onInput={(e) => setWorkEmail(e.currentTarget.value)}
-                          placeholder="camille@acme.com"
+                          placeholder={t().demo.workEmailPlaceholder}
                           class="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-[16px] text-foreground placeholder:text-muted-faint outline-none transition-colors focus:border-border-strong sm:text-sm"
                         />
                       </div>
@@ -295,19 +326,19 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
 
                     <div>
                       <label for="demo-phone" class="mb-1.5 block text-xs font-medium text-muted">
-                        Phone number (for the 60s callback) *
+                        {t().demo.phoneLabel}
                       </label>
                       <div class="grid grid-cols-[minmax(0,9.5rem)_1fr] gap-2.5">
                         <select
                           id="demo-phone-country"
                           name="phoneCountry"
-                          aria-label="Phone country code"
+                          aria-label={t().demo.phoneCountryAria}
                           autocomplete="country"
                           value={phoneCountry()}
                           onChange={(e) => setPhoneCountry(e.currentTarget.value)}
                           class="w-full rounded-xl border border-border bg-background px-2.5 py-2.5 text-[16px] text-foreground outline-none transition-colors focus:border-border-strong sm:text-sm"
                         >
-                          <For each={phoneCountries}>
+                          <For each={phoneCountries()}>
                             {(country) => (
                               <option value={country.code}>
                                 {country.flag} {country.code} (+{country.callingCode})
@@ -326,7 +357,9 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                           inputmode="tel"
                           value={phone()}
                           onInput={(e) => setPhone(e.currentTarget.value)}
-                          placeholder="06 12 34 56 78"
+                          placeholder={
+                            phoneCountry() === 'FR' ? '06 12 34 56 78' : t().demo.phonePlaceholder
+                          }
                           class="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-[16px] text-foreground placeholder:text-muted-faint outline-none transition-colors focus:border-border-strong sm:text-sm"
                         />
                       </div>
@@ -338,7 +371,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                           for="demo-company"
                           class="mb-1.5 block text-xs font-medium text-muted"
                         >
-                          Company *
+                          {t().demo.companyLabel}
                         </label>
                         <input
                           id="demo-company"
@@ -350,7 +383,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                           autocomplete="organization"
                           value={company()}
                           onInput={(e) => setCompany(e.currentTarget.value)}
-                          placeholder="Maison Nord Logistics"
+                          placeholder={t().demo.companyPlaceholder}
                           class="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-[16px] text-foreground placeholder:text-muted-faint outline-none transition-colors focus:border-border-strong sm:text-sm"
                         />
                       </div>
@@ -360,7 +393,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                           for="demo-volume"
                           class="mb-1.5 block text-xs font-medium text-muted"
                         >
-                          Monthly volume
+                          {t().demo.monthlyVolumeLabel}
                         </label>
                         <select
                           id="demo-volume"
@@ -370,7 +403,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                           class="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-[16px] text-foreground outline-none transition-colors focus:border-border-strong sm:text-sm"
                         >
                           <For each={VOLUME_BANDS}>
-                            {(band) => <option value={band}>{band}</option>}
+                            {(band) => <option value={band}>{t().demo.volumeBands[band]}</option>}
                           </For>
                         </select>
                       </div>
@@ -378,7 +411,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
 
                     <div>
                       <label for="demo-notes" class="mb-1.5 block text-xs font-medium text-muted">
-                        Notes (optional)
+                        {t().demo.notesLabel}
                       </label>
                       <textarea
                         id="demo-notes"
@@ -387,7 +420,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                         maxlength={5000}
                         value={notes()}
                         onInput={(e) => setNotes(e.currentTarget.value)}
-                        placeholder="e.g., Chronopost & DHL invoices don't match our SAP landed costs..."
+                        placeholder={t().demo.notesPlaceholder}
                         class="w-full resize-none rounded-xl border border-border bg-background px-3.5 py-2.5 text-[16px] text-foreground placeholder:text-muted-faint outline-none transition-colors focus:border-border-strong sm:text-sm"
                       />
                     </div>
@@ -410,7 +443,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                       disabled={submitting()}
                       class="w-full"
                     >
-                      <span>{submitting() ? 'Starting clock...' : 'Take the 60s challenge'}</span>
+                      <span>{submitting() ? t().demo.submitBusy : t().demo.submitIdle}</span>
                       <ArrowRight size={15} stroke-width={1.75} aria-hidden="true" />
                     </Button>
                   </form>
@@ -421,25 +454,28 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                 <div role="status" class="rounded-2xl border border-border bg-background p-6">
                   <div class="flex items-center justify-between gap-4">
                     <p class="font-mono text-xs text-muted">
-                      Challenge accepted · {receipt().referenceId}
+                      {t().demo.confirmationEyebrow(receipt().referenceId)}
                     </p>
                     <span class="rounded-full border border-border bg-background px-2.5 py-0.5 font-mono text-xs font-semibold text-foreground">
                       {formatCountdown(secondsLeft())}
                     </span>
                   </div>
                   <h4 class="mt-2 text-lg font-semibold text-foreground">
-                    We&apos;re calling {receipt().phone} now.
+                    {t().demo.confirmationTitle(receipt().phone)}
                   </h4>
                   <p class="mt-2.5 text-sm leading-relaxed text-foreground-soft">
-                    Clock&apos;s running for{' '}
-                    <span class="text-foreground">{receipt().company}</span>. We&apos;ll also follow
-                    up at <span class="font-mono text-foreground">{receipt().workEmail}</span> with
-                    read-only connectors for your {receipt().connectedStackCount} selected platforms
-                    — first leakage report in {receipt().estimatedAuditHours}h.
+                    {t().demo.confirmationClockPrefix}
+                    <span class="text-foreground">{receipt().company}</span>
+                    {t().demo.confirmationFollowUpMid}
+                    <span class="font-mono text-foreground">{receipt().workEmail}</span>
+                    {t().demo.confirmationFollowUpSuffix(
+                      receipt().connectedStackCount,
+                      receipt().estimatedAuditHours,
+                    )}
                   </p>
                   <div class="mt-5">
                     <Button variant="secondary" size="sm" onClick={handleReset}>
-                      Submit another request
+                      {t().demo.submitAnother}
                     </Button>
                   </div>
                 </div>

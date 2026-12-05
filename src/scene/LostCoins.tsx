@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { ResponsiveSceneLayout } from './layout';
-import { createEuroGlyphTexture } from './textures';
+import { createCurrencyGlyphTexture } from './textures';
+import type { CurrencySymbol } from '../engine/locale';
 import { SCENE_PLANE_Z, scrollState, type ThemeMode } from '../engine/scrollStore';
 
 const ACTIVE_COUNT = 26;
@@ -26,17 +27,28 @@ interface ActiveEuro {
   fallAge: number;
 }
 
-export function LostCoins({ theme, layout }: { theme: ThemeMode; layout: ResponsiveSceneLayout }) {
+export function LostCoins({
+  theme,
+  currencySymbol,
+  layout,
+}: {
+  theme: ThemeMode;
+  currencySymbol: CurrencySymbol;
+  layout: ResponsiveSceneLayout;
+}) {
   const instancedRef = useRef<THREE.InstancedMesh>(null);
   const { camera } = useThree();
 
-  const euroMap = useMemo(() => createEuroGlyphTexture(theme), [theme]);
+  const glyphMap = useMemo(
+    () => createCurrencyGlyphTexture(theme, currencySymbol),
+    [theme, currencySymbol],
+  );
 
   useEffect(() => {
     return () => {
-      euroMap.dispose();
+      glyphMap.dispose();
     };
-  }, [euroMap]);
+  }, [glyphMap]);
 
   const activesRef = useRef<ActiveEuro[] | null>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -191,7 +203,7 @@ export function LostCoins({ theme, layout }: { theme: ThemeMode; layout: Respons
     >
       <planeGeometry args={[1, 1]} />
       <meshBasicMaterial
-        map={euroMap}
+        map={glyphMap}
         transparent
         opacity={theme === 'dark' ? 0.9 : 0.85}
         depthWrite={false}

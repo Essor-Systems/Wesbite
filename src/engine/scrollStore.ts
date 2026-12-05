@@ -1,3 +1,5 @@
+import { currencyToSymbol, detectDisplayCurrency, type CurrencySymbol } from './locale';
+
 export type ThemeMode = 'light' | 'dark';
 
 export interface TapImpulse {
@@ -14,9 +16,11 @@ export interface ScrollState {
   tiltY: number;
   tapImpulse: TapImpulse | null;
   theme: ThemeMode;
+  currencySymbol: CurrencySymbol;
 }
 
 const listeners = new Set<(theme: ThemeMode) => void>();
+const currencyListeners = new Set<(symbol: CurrencySymbol) => void>();
 
 export function detectSystemTheme(): ThemeMode {
   if (typeof window === 'undefined') return 'light';
@@ -31,6 +35,7 @@ export const scrollState: ScrollState = {
   tiltY: 0,
   tapImpulse: null,
   theme: detectSystemTheme(),
+  currencySymbol: currencyToSymbol(detectDisplayCurrency()),
 };
 
 export function setThemeMode(mode: ThemeMode) {
@@ -42,6 +47,17 @@ export function setThemeMode(mode: ThemeMode) {
 export function subscribeTheme(fn: (theme: ThemeMode) => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
+}
+
+export function setCurrencySymbol(symbol: CurrencySymbol) {
+  if (scrollState.currencySymbol === symbol) return;
+  scrollState.currencySymbol = symbol;
+  currencyListeners.forEach((fn) => fn(symbol));
+}
+
+export function subscribeCurrencySymbol(fn: (symbol: CurrencySymbol) => void): () => void {
+  currencyListeners.add(fn);
+  return () => currencyListeners.delete(fn);
 }
 
 export function triggerTapImpulse(clientX: number, clientY: number) {

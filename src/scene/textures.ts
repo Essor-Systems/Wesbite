@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { SoftwareNode } from '../engine/leakageEngine';
+import type { CurrencySymbol } from '../engine/locale';
 import type { ThemeMode } from '../engine/scrollStore';
 
 function drawPillPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
@@ -262,7 +263,10 @@ export function createBrandPillTexture(node: SoftwareNode, theme: ThemeMode): TH
   return texture;
 }
 
-export function createEuroGlyphTexture(theme: ThemeMode): THREE.CanvasTexture {
+export function createCurrencyGlyphTexture(
+  theme: ThemeMode,
+  symbol: CurrencySymbol,
+): THREE.CanvasTexture {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -275,7 +279,7 @@ export function createEuroGlyphTexture(theme: ThemeMode): THREE.CanvasTexture {
     ctx.font = '500 176px "Geist Mono Variable", "Geist Variable", ui-monospace, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('€', size / 2, size / 2 + 6);
+    ctx.fillText(symbol, size / 2, size / 2 + 6);
   }
 
   const map = new THREE.CanvasTexture(canvas);
