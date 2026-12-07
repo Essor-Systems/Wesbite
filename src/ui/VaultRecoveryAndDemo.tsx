@@ -1,5 +1,6 @@
-import { ArrowRight, PhoneCall } from '@lucide/solid';
+import { ArrowRight } from '@lucide/solid';
 import { Effect, Result } from 'effect';
+import type { CountryCode } from 'libphonenumber-js/min';
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import { detectDefaultPhoneCountry, getPhoneCountries } from '../engine/countries';
 import { useCurrency, useCurrencyFormatConfig, useLocale, useTranslations } from '../engine/i18n';
@@ -16,6 +17,7 @@ import {
   type VolumeBand,
 } from '../shared/contact';
 import { AnimatedCounter } from './AnimatedCounter';
+import { PhoneInput } from './PhoneInput';
 import { Button, RangeSlider, StackToggle } from './UiPrimitives';
 
 interface VaultRecoveryAndDemoProps {
@@ -41,7 +43,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
 
   const [fullName, setFullName] = createSignal('');
   const [workEmail, setWorkEmail] = createSignal('');
-  const [phoneCountry, setPhoneCountry] = createSignal<string>(defaultPhoneCountry());
+  const [phoneCountry, setPhoneCountry] = createSignal<CountryCode>(defaultPhoneCountry());
   const [phone, setPhone] = createSignal('');
   const [company, setCompany] = createSignal('');
   const [volumeBand, setVolumeBand] = createSignal<VolumeBand>(VOLUME_BANDS[1]);
@@ -71,7 +73,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
   createEffect(
     () => confirmation(),
     (receipt) => {
-      if (!receipt) return;
+      if (!receipt?.phone) return;
       setSecondsLeft(CALLBACK_CHALLENGE_SECONDS);
       const startedAt = Date.now();
       const id = window.setInterval(() => {
@@ -291,12 +293,8 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
               when={confirmation()}
               fallback={
                 <div>
-                  <div class="mb-5 rounded-2xl border border-border bg-background p-4">
-                    <div class="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium tracking-wide text-foreground uppercase">
-                      <PhoneCall size={13} stroke-width={1.75} aria-hidden="true" />
-                      <span>{t().demo.challengeBadge}</span>
-                    </div>
-                    <h3 class="mt-1.5 text-lg font-semibold tracking-tight text-foreground">
+                  <div class="mb-5">
+                    <h3 class="text-lg font-semibold tracking-tight text-foreground">
                       {t().demo.challengeTitle}
                     </h3>
                     <p class="mt-1 text-xs leading-relaxed text-foreground-soft">
@@ -321,7 +319,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
 
                     <div class="grid gap-4 sm:grid-cols-2">
                       <div>
-                        <label for="demo-name" class="mb-1.5 block text-xs font-medium text-muted">
+                        <label for="demo-name" class="sr-only">
                           {t().demo.fullNameLabel}
                         </label>
                         <input
@@ -340,14 +338,13 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                       </div>
 
                       <div>
-                        <label for="demo-email" class="mb-1.5 block text-xs font-medium text-muted">
+                        <label for="demo-email" class="sr-only">
                           {t().demo.workEmailLabel}
                         </label>
                         <input
                           id="demo-email"
                           name="workEmail"
                           type="email"
-                          required
                           maxlength={254}
                           autocomplete="email"
                           value={workEmail()}
@@ -359,44 +356,21 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                     </div>
 
                     <div>
-                      <label for="demo-phone" class="mb-1.5 block text-xs font-medium text-muted">
+                      <label for="demo-phone" class="sr-only">
                         {t().demo.phoneLabel}
                       </label>
-                      <div class="grid grid-cols-[minmax(0,9.5rem)_1fr] gap-2.5">
-                        <select
-                          id="demo-phone-country"
-                          name="phoneCountry"
-                          aria-label={t().demo.phoneCountryAria}
-                          autocomplete="country"
-                          value={phoneCountry()}
-                          onChange={(e) => setPhoneCountry(e.currentTarget.value)}
-                          class="w-full rounded-xl border border-border bg-background px-2.5 py-2.5 text-[16px] text-foreground outline-none transition-colors focus:border-border-strong sm:text-sm"
-                        >
-                          <For each={phoneCountries()}>
-                            {(country) => (
-                              <option value={country.code}>
-                                {country.flag} {country.code} (+{country.callingCode})
-                              </option>
-                            )}
-                          </For>
-                        </select>
-                        <input
-                          id="demo-phone"
-                          name="phone"
-                          type="tel"
-                          required
-                          minlength={4}
-                          maxlength={40}
-                          autocomplete="tel"
-                          inputmode="tel"
-                          value={phone()}
-                          onInput={(e) => setPhone(e.currentTarget.value)}
-                          placeholder={
-                            phoneCountry() === 'FR' ? '06 12 34 56 78' : t().demo.phonePlaceholder
-                          }
-                          class="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-[16px] text-foreground placeholder:text-muted-faint outline-none transition-colors focus:border-border-strong sm:text-sm"
-                        />
-                      </div>
+                      <PhoneInput
+                        id="demo-phone"
+                        name="phone"
+                        value={phone()}
+                        country={phoneCountry()}
+                        countries={phoneCountries()}
+                        countryAriaLabel={t().demo.phoneCountryAria}
+                        searchPlaceholder={t().demo.phoneSearchPlaceholder}
+                        noResultsLabel={t().demo.phoneNoResults}
+                        onValueChange={setPhone}
+                        onCountryChange={setPhoneCountry}
+                      />
                     </div>
 
                     <div class="grid gap-4 sm:grid-cols-2">
@@ -444,7 +418,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                     </div>
 
                     <div>
-                      <label for="demo-notes" class="mb-1.5 block text-xs font-medium text-muted">
+                      <label for="demo-notes" class="sr-only">
                         {t().demo.notesLabel}
                       </label>
                       <textarea
@@ -461,10 +435,7 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
 
                     <Show when={errorMessage()}>
                       {(msg) => (
-                        <p
-                          role="alert"
-                          class="rounded-xl border border-error/40 bg-background px-3.5 py-2 text-xs text-error"
-                        >
+                        <p role="alert" class="text-xs text-error">
                           {msg()}
                         </p>
                       )}
@@ -488,36 +459,73 @@ export function VaultRecoveryAndDemo(props: VaultRecoveryAndDemoProps) {
                 <div role="status" class="rounded-2xl border border-border bg-background p-6">
                   <div class="flex items-center justify-between gap-4">
                     <p class="font-mono text-xs text-muted">
-                      {t().demo.confirmationEyebrow(receipt().referenceId)}
+                      {receipt().phone
+                        ? t().demo.confirmationEyebrow(receipt().referenceId)
+                        : t().demo.confirmationEmailEyebrow(receipt().referenceId)}
                     </p>
-                    <span class="inline-flex items-center rounded-full border border-border bg-background px-2.5 py-0.5 font-mono text-xs font-semibold text-foreground">
-                      <AnimatedCounter
-                        value={Math.floor(Math.max(0, secondsLeft()) / 60)}
-                        padStart={2}
-                        separator=""
-                        duration={0.4}
-                      />
-                      <span>:</span>
-                      <AnimatedCounter
-                        value={Math.max(0, secondsLeft()) % 60}
-                        padStart={2}
-                        separator=""
-                        duration={0.4}
-                      />
-                    </span>
+                    <Show when={receipt().phone}>
+                      <span class="inline-flex items-center rounded-full border border-border bg-background px-2.5 py-0.5 font-mono text-xs font-semibold text-foreground">
+                        <AnimatedCounter
+                          value={Math.floor(Math.max(0, secondsLeft()) / 60)}
+                          padStart={2}
+                          separator=""
+                          duration={0.4}
+                        />
+                        <span>:</span>
+                        <AnimatedCounter
+                          value={Math.max(0, secondsLeft()) % 60}
+                          padStart={2}
+                          separator=""
+                          duration={0.4}
+                        />
+                      </span>
+                    </Show>
                   </div>
                   <h4 class="mt-2 text-lg font-semibold text-foreground">
-                    {t().demo.confirmationTitle(receipt().phone)}
+                    <Show
+                      when={receipt().phone}
+                      fallback={t().demo.confirmationEmailTitle(receipt().company)}
+                    >
+                      {(dial) => t().demo.confirmationTitle(dial())}
+                    </Show>
                   </h4>
                   <p class="mt-2.5 text-sm leading-relaxed text-foreground-soft">
-                    {t().demo.confirmationClockPrefix}
-                    <span class="text-foreground">{receipt().company}</span>
-                    {t().demo.confirmationFollowUpMid}
-                    <span class="font-mono text-foreground">{receipt().workEmail}</span>
-                    {t().demo.confirmationFollowUpSuffix(
-                      receipt().connectedStackCount,
-                      receipt().estimatedAuditHours,
-                    )}
+                    <Show
+                      when={receipt().phone}
+                      fallback={
+                        <>
+                          {t().demo.confirmationEmailPrefix}
+                          <span class="font-mono text-foreground">{receipt().workEmail}</span>
+                          {t().demo.confirmationFollowUpSuffix(
+                            receipt().connectedStackCount,
+                            receipt().estimatedAuditHours,
+                          )}
+                        </>
+                      }
+                    >
+                      <>
+                        {t().demo.confirmationClockPrefix}
+                        <span class="text-foreground">{receipt().company}</span>
+                        <Show
+                          when={receipt().workEmail}
+                          fallback={t().demo.confirmationPhoneOnlySuffix(
+                            receipt().connectedStackCount,
+                            receipt().estimatedAuditHours,
+                          )}
+                        >
+                          {(email) => (
+                            <>
+                              {t().demo.confirmationFollowUpMid}
+                              <span class="font-mono text-foreground">{email()}</span>
+                              {t().demo.confirmationFollowUpSuffix(
+                                receipt().connectedStackCount,
+                                receipt().estimatedAuditHours,
+                              )}
+                            </>
+                          )}
+                        </Show>
+                      </>
+                    </Show>
                   </p>
                   <div class="mt-5">
                     <Button variant="secondary" size="sm" onClick={handleReset}>

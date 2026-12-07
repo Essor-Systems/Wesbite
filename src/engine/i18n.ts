@@ -23,6 +23,7 @@ export type LeakEventId =
   | 'lk-08';
 
 export type ValidationErrorKey =
+  | 'contactRequired'
   | 'workEmail'
   | 'phone'
   | 'fullName'
@@ -70,7 +71,6 @@ export interface Translations {
     readonly avgOrderValueAria: string;
     readonly connectedSystems: (count: number) => string;
     readonly breakdownLabels: Record<BreakdownCategoryId, string>;
-    readonly challengeBadge: string;
     readonly challengeTitle: string;
     readonly challengeBody: string;
     readonly websiteHoneypot: string;
@@ -80,7 +80,8 @@ export interface Translations {
     readonly workEmailPlaceholder: string;
     readonly phoneLabel: string;
     readonly phoneCountryAria: string;
-    readonly phonePlaceholder: string;
+    readonly phoneSearchPlaceholder: string;
+    readonly phoneNoResults: string;
     readonly companyLabel: string;
     readonly companyPlaceholder: string;
     readonly monthlyVolumeLabel: string;
@@ -90,9 +91,16 @@ export interface Translations {
     readonly submitIdle: string;
     readonly submitBusy: string;
     readonly confirmationEyebrow: (referenceId: string) => string;
+    readonly confirmationEmailEyebrow: (referenceId: string) => string;
     readonly confirmationTitle: (phone: string) => string;
+    readonly confirmationEmailTitle: (company: string) => string;
     readonly confirmationClockPrefix: string;
     readonly confirmationFollowUpMid: string;
+    readonly confirmationPhoneOnlySuffix: (
+      connectedStackCount: number,
+      estimatedAuditHours: number,
+    ) => string;
+    readonly confirmationEmailPrefix: string;
     readonly confirmationFollowUpSuffix: (
       connectedStackCount: number,
       estimatedAuditHours: number,
@@ -187,18 +195,18 @@ const TRANSLATIONS: Record<Locale, Translations> = {
         payments: 'Stripe & FX Micro-Splits',
         accounting: 'Unapplied Credits & VAT',
       },
-      challengeBadge: '60-second callback challenge',
       challengeTitle: 'We call you back in 60 seconds.',
       challengeBody:
         "Put us to the test — drop your number and stack, and we'll call you back within a minute to kick off your free leakage audit.",
       websiteHoneypot: 'Website',
       fullNameLabel: 'Full name *',
       fullNamePlaceholder: 'Camille Laurent',
-      workEmailLabel: 'Work email *',
+      workEmailLabel: 'Work email',
       workEmailPlaceholder: 'camille@acme.com',
-      phoneLabel: 'Phone number (for the 60s callback) *',
+      phoneLabel: 'Phone number (for the 60s callback)',
       phoneCountryAria: 'Phone country code',
-      phonePlaceholder: '(555) 234-5678',
+      phoneSearchPlaceholder: 'Search country or +code...',
+      phoneNoResults: 'No matching country',
       companyLabel: 'Company *',
       companyPlaceholder: 'Maison Nord Logistics',
       monthlyVolumeLabel: 'Monthly volume',
@@ -213,16 +221,22 @@ const TRANSLATIONS: Record<Locale, Translations> = {
       submitIdle: 'Take the 60s challenge',
       submitBusy: 'Starting clock...',
       confirmationEyebrow: (referenceId) => `Challenge accepted · ${referenceId}`,
+      confirmationEmailEyebrow: (referenceId) => `Request confirmed · ${referenceId}`,
       confirmationTitle: (phone) => `We're calling ${phone} now.`,
+      confirmationEmailTitle: (company) => `Ready to audit ${company}.`,
       confirmationClockPrefix: "Clock's running for ",
       confirmationFollowUpMid: ". We'll also follow up at ",
+      confirmationPhoneOnlySuffix: (count, hours) =>
+        `. We'll walk you through read-only connectors for your ${count} selected platforms — first leakage report in ${hours}h.`,
+      confirmationEmailPrefix: "We'll reach out to ",
       confirmationFollowUpSuffix: (count, hours) =>
         ` with read-only connectors for your ${count} selected platforms — first leakage report in ${hours}h.`,
       submitAnother: 'Submit another request',
     },
     errors: {
+      contactRequired: 'Enter at least a phone number or a work email.',
       workEmail: 'Enter a valid work email address.',
-      phone: 'Enter a valid callback phone number.',
+      phone: 'Enter a valid phone number for the selected country (or include + country code).',
       fullName: 'Please enter your full name.',
       company: 'Please enter your company name.',
       stack: 'Select at least one system in your stack.',
@@ -230,7 +244,7 @@ const TRANSLATIONS: Record<Locale, Translations> = {
       unexpected: 'Unexpected response from the server. Please try again.',
       network:
         'Network error while sending your request. Please try again or email contact@essorsystems.com.',
-      invalid: 'Please verify your name, work email, phone number, company, and selected stack.',
+      invalid: 'Please verify your details and include at least a phone number or work email.',
       unavailable:
         'The form is temporarily unavailable. Please email us directly at contact@essorsystems.com.',
       delivery:
@@ -322,18 +336,18 @@ const TRANSLATIONS: Record<Locale, Translations> = {
         payments: 'Micro-écarts Stripe & change',
         accounting: 'Avoirs non appliqués & TVA',
       },
-      challengeBadge: 'Défi rappel en 60 secondes',
       challengeTitle: 'On vous rappelle en 60 secondes.',
       challengeBody:
         'Mettez-nous au défi — laissez votre numéro et votre stack, et nous vous rappelons dans la minute pour lancer votre audit gratuit.',
       websiteHoneypot: 'Site web',
       fullNameLabel: 'Nom complet *',
       fullNamePlaceholder: 'Camille Laurent',
-      workEmailLabel: 'Email professionnel *',
+      workEmailLabel: 'Email professionnel',
       workEmailPlaceholder: 'camille@acme.com',
-      phoneLabel: 'Numéro de téléphone (pour le rappel en 60 s) *',
+      phoneLabel: 'Numéro de téléphone (rappel en 60 s)',
       phoneCountryAria: 'Indicatif téléphonique du pays',
-      phonePlaceholder: '06 12 34 56 78',
+      phoneSearchPlaceholder: 'Rechercher un pays ou +indicatif...',
+      phoneNoResults: 'Aucun pays trouvé',
       companyLabel: 'Entreprise *',
       companyPlaceholder: 'Maison Nord Logistics',
       monthlyVolumeLabel: 'Volume mensuel',
@@ -349,16 +363,23 @@ const TRANSLATIONS: Record<Locale, Translations> = {
       submitIdle: 'Relever le défi 60 s',
       submitBusy: 'Lancement du chrono...',
       confirmationEyebrow: (referenceId) => `Défi accepté · ${referenceId}`,
+      confirmationEmailEyebrow: (referenceId) => `Demande confirmée · ${referenceId}`,
       confirmationTitle: (phone) => `Nous appelons le ${phone} maintenant.`,
+      confirmationEmailTitle: (company) => `Prêt à auditer ${company}.`,
       confirmationClockPrefix: 'Le chrono tourne pour ',
       confirmationFollowUpMid: '. Nous vous écrirons aussi à ',
+      confirmationPhoneOnlySuffix: (count, hours) =>
+        `. Nous vous présenterons nos connecteurs en lecture seule pour vos ${count} plateformes sélectionnées — premier rapport d'écarts sous ${hours} h.`,
+      confirmationEmailPrefix: 'Nous vous écrirons à ',
       confirmationFollowUpSuffix: (count, hours) =>
         ` avec des connecteurs en lecture seule pour vos ${count} plateformes sélectionnées — premier rapport d'écarts sous ${hours} h.`,
       submitAnother: 'Envoyer une autre demande',
     },
     errors: {
+      contactRequired: 'Saisissez au moins un numéro de téléphone ou un email professionnel.',
       workEmail: 'Saisissez une adresse email professionnelle valide.',
-      phone: 'Saisissez un numéro de téléphone valide pour le rappel.',
+      phone:
+        "Saisissez un numéro de téléphone valide pour le pays sélectionné (ou ajoutez l'indicatif +).",
       fullName: 'Veuillez saisir votre nom complet.',
       company: 'Veuillez saisir le nom de votre entreprise.',
       stack: 'Sélectionnez au moins un système dans votre stack.',
@@ -367,7 +388,7 @@ const TRANSLATIONS: Record<Locale, Translations> = {
       network:
         "Erreur réseau lors de l'envoi de votre demande. Réessayez ou écrivez à contact@essorsystems.com.",
       invalid:
-        'Veuillez vérifier votre nom, email professionnel, téléphone, entreprise et stack sélectionné.',
+        'Veuillez vérifier vos informations et saisir au moins un téléphone ou un email professionnel.',
       unavailable:
         'Le formulaire est temporairement indisponible. Écrivez-nous directement à contact@essorsystems.com.',
       delivery:

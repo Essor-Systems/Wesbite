@@ -8,7 +8,7 @@ export interface ResendConfig {
 
 export interface ResendMessage {
   readonly to: ReadonlyArray<string>;
-  readonly replyTo: string;
+  readonly replyTo?: string;
   readonly subject: string;
   readonly text: string;
 }
@@ -58,7 +58,7 @@ export class ResendMailer extends Context.Service<
             const payload = {
               from: formatFromAddress(from),
               to: [...message.to],
-              reply_to: message.replyTo,
+              ...(message.replyTo ? { reply_to: message.replyTo } : {}),
               subject: message.subject,
               text: message.text,
             };

@@ -27,18 +27,14 @@ export type SupportedPlatform = (typeof SUPPORTED_PLATFORMS)[number];
 export const ESTIMATED_AUDIT_HOURS = 48;
 export const CALLBACK_CHALLENGE_SECONDS = 60;
 
+export const EMAIL_PATTERN = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+export const PHONE_CHARS_PATTERN = /^\+?[0-9 .()-]+$/;
+
 export const ContactRequestSchema = Schema.Struct({
   fullName: Schema.Trim.check(Schema.isMinLength(2), Schema.isMaxLength(100)),
-  workEmail: Schema.Trim.check(
-    Schema.isMaxLength(254),
-    Schema.isPattern(/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/),
-  ),
+  workEmail: Schema.Trim.check(Schema.isMaxLength(254)),
   phoneCountry: Schema.Trim.check(Schema.isPattern(/^[A-Z]{2}$/)),
-  phone: Schema.Trim.check(
-    Schema.isMinLength(4),
-    Schema.isMaxLength(40),
-    Schema.isPattern(/^\+?[0-9 .()-]+$/),
-  ),
+  phone: Schema.Trim.check(Schema.isMaxLength(40)),
   company: Schema.Trim.check(Schema.isMinLength(2), Schema.isMaxLength(100)),
   monthlyOrders: Schema.Literals(VOLUME_BANDS),
   stack: Schema.Array(Schema.Literals(SUPPORTED_PLATFORMS)).check(
@@ -66,13 +62,14 @@ export type ContactRequest = typeof ContactRequestSchema.Type;
 export interface ContactConfirmation {
   readonly referenceId: string;
   readonly company: string;
-  readonly workEmail: string;
-  readonly phone: string;
+  readonly workEmail: string | null;
+  readonly phone: string | null;
   readonly connectedStackCount: number;
   readonly estimatedAuditHours: number;
 }
 
 export type ContactFailureReason = 'invalid' | 'unavailable' | 'delivery';
+export type ContactValidationCode = 'contactRequired' | 'workEmail' | 'phone' | 'invalid';
 
 export type ContactApiResponse =
   | {
@@ -82,6 +79,7 @@ export type ContactApiResponse =
   | {
       readonly ok: false;
       readonly reason: ContactFailureReason;
+      readonly code?: ContactValidationCode;
       readonly message: string;
     };
 
@@ -92,7 +90,7 @@ export const CONTACT_FAILURE_STATUS: Record<ContactFailureReason, number> = {
 };
 
 export const CONTACT_FAILURE_MESSAGES: Record<ContactFailureReason, string> = {
-  invalid: 'Please verify your name, work email, phone number, company, and selected stack.',
+  invalid: 'Please verify your details and include at least a phone number or work email.',
   unavailable:
     'The form is temporarily unavailable. Please email us directly at contact@essorsystems.com.',
   delivery:

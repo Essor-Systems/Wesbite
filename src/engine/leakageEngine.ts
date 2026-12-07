@@ -1,6 +1,8 @@
 import { Effect, Schema } from 'effect';
 import {
   ContactRequestSchema,
+  EMAIL_PATTERN,
+  PHONE_CHARS_PATTERN,
   type ContactApiResponse,
   type ContactConfirmation,
   type ContactFailureReason,
@@ -281,6 +283,33 @@ export const submitDemoRequest = (
       }),
     );
 
+    const hasEmail = parsed.workEmail.length > 0;
+    const hasPhone = parsed.phone.length > 0;
+
+    if (!hasEmail && !hasPhone) {
+      return yield* new DemoSubmissionError({
+        field: 'contact',
+        code: 'contactRequired',
+        message: 'Enter at least a phone number or a work email.',
+      });
+    }
+
+    if (hasEmail && !EMAIL_PATTERN.test(parsed.workEmail)) {
+      return yield* new DemoSubmissionError({
+        field: 'workEmail',
+        code: 'workEmail',
+        message: 'Enter a valid work email address.',
+      });
+    }
+
+    if (hasPhone && (parsed.phone.length < 4 || !PHONE_CHARS_PATTERN.test(parsed.phone))) {
+      return yield* new DemoSubmissionError({
+        field: 'phone',
+        code: 'phone',
+        message: 'Enter a valid callback phone number.',
+      });
+    }
+
     const data = yield* Effect.tryPromise({
       try: async () => {
         const response = await fetch('/api/contact', {
@@ -312,7 +341,7 @@ export const submitDemoRequest = (
     if (!data.ok) {
       return yield* new DemoSubmissionError({
         field: 'form',
-        code: data.reason,
+        code: data.code ?? data.reason,
         message: data.message,
       });
     }

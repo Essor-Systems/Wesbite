@@ -4,15 +4,21 @@ import {
   CONTACT_FAILURE_MESSAGES,
   CONTACT_FAILURE_STATUS,
   ContactRequestSchema,
+  EMAIL_PATTERN,
   ESTIMATED_AUDIT_HOURS,
+  PHONE_CHARS_PATTERN,
   type ContactApiResponse,
   type ContactFailureReason,
   type ContactRequest,
+  type ContactValidationCode,
 } from '../shared/contact';
 import { CONTACT_INBOX } from '../shared/site';
 import { ResendMailer } from './resend.server';
 
-class InvalidSubmission extends Schema.TaggedError<InvalidSubmission>()('InvalidSubmission', {}) {}
+class InvalidSubmission extends Schema.TaggedError<InvalidSubmission>()('InvalidSubmission', {
+  code: Schema.Literals(['contactRequired', 'workEmail', 'phone', 'invalid']),
+  message: Schema.String,
+}) {}
 
 /** Strips control characters and collapses whitespace for email headers. */
 const oneLine = (value: string) =>
@@ -29,16 +35,19 @@ const USD_FORMATTER = new Intl.NumberFormat('en-US', {
 
 function buildEmailText(
   submission: ContactRequest,
-  normalizedPhone: string,
+  normalizedEmail: string | null,
+  normalizedPhone: string | null,
   uniqueStack: ReadonlyArray<string>,
 ): string {
   const lines = [
-    '60-second callback challenge from essorsystems.com/reconciliation',
+    normalizedPhone
+      ? '60-second callback challenge from essorsystems.com/reconciliation'
+      : 'Free leakage audit request from essorsystems.com/reconciliation',
     '',
-    `Phone: ${normalizedPhone}`,
+    ...(normalizedPhone ? [`Phone: ${normalizedPhone}`] : []),
     `Full name: ${submission.fullName}`,
     `Company: ${submission.company}`,
-    `Work email: ${submission.workEmail}`,
+    ...(normalizedEmail ? [`Work email: ${normalizedEmail}`] : []),
     `Monthly volume: ${submission.monthlyOrders}`,
     `Connected stack (${uniqueStack.length}): ${uniqueStack.join(', ')}`,
   ];
@@ -61,12 +70,14 @@ function buildEmailText(
     lines.push('', 'Notes:', submission.notes);
   }
 
-  lines.push(
-    '',
-    '—',
-    `Call ${normalizedPhone} or reply directly to reach ${oneLine(submission.fullName)}.`,
-    `Submission ID: ${submission.submissionId}`,
-  );
+  const followUp =
+    normalizedPhone && normalizedEmail
+      ? `Call ${normalizedPhone} or reply directly to reach ${oneLine(submission.fullName)}.`
+      : normalizedPhone
+        ? `Call ${normalizedPhone} to reach ${oneLine(submission.fullName)}.`
+        : `Reply directly to this email to reach ${oneLine(submission.fullName)}.`;
+
+  lines.push('', '—', followUp, `Submission ID: ${submission.submissionId}`);
 
   return lines.join('\n');
 }
@@ -84,12 +95,17 @@ export interface ContactHttpResult {
   readonly body: ContactApiResponse;
 }
 
-const failureResult = (reason: ContactFailureReason): ContactHttpResult => ({
+const failureResult = (
+  reason: ContactFailureReason,
+  message?: string,
+  code?: ContactValidationCode,
+): ContactHttpResult => ({
   status: CONTACT_FAILURE_STATUS[reason],
   body: {
     ok: false,
     reason,
-    message: CONTACT_FAILURE_MESSAGES[reason],
+    ...(code ? { code } : {}),
+    message: message ?? CONTACT_FAILURE_MESSAGES[reason],
   },
 });
 
@@ -98,26 +114,66 @@ export const submitContact = (
 ): Effect.Effect<ContactHttpResult, never, ResendMailer> =>
   Effect.gen(function* () {
     const submission = yield* Schema.decodeUnknownEffect(ContactRequestSchema)(raw).pipe(
-      Effect.mapError(() => new InvalidSubmission()),
+      Effect.mapError(
+        () => new InvalidSubmission({ code: 'invalid', message: CONTACT_FAILURE_MESSAGES.invalid }),
+      ),
     );
 
     // Reject bots that fill the hidden honeypot field without hitting Resend.
     if (submission.website && submission.website.trim().length > 0) {
-      return yield* new InvalidSubmission();
+      return yield* new InvalidSubmission({
+        code: 'invalid',
+        message: CONTACT_FAILURE_MESSAGES.invalid,
+      });
     }
 
-    if (!isSupportedCountry(submission.phoneCountry)) {
-      return yield* new InvalidSubmission();
+    const hasEmail = submission.workEmail.length > 0;
+    const hasPhone = submission.phone.length > 0;
+
+    if (!hasEmail && !hasPhone) {
+      return yield* new InvalidSubmission({
+        code: 'contactRequired',
+        message: 'Enter at least a phone number or a work email.',
+      });
     }
 
-    const parsedPhone = parsePhoneNumber(submission.phone, {
-      defaultCountry: submission.phoneCountry,
-      extract: false,
-    });
-    if (!parsedPhone?.isValid()) {
-      return yield* new InvalidSubmission();
+    let normalizedEmail: string | null = null;
+    if (hasEmail) {
+      if (!EMAIL_PATTERN.test(submission.workEmail)) {
+        return yield* new InvalidSubmission({
+          code: 'workEmail',
+          message: 'Enter a valid work email address.',
+        });
+      }
+      normalizedEmail = submission.workEmail;
     }
-    const normalizedPhone = parsedPhone.number;
+
+    let normalizedPhone: string | null = null;
+    if (hasPhone) {
+      if (
+        submission.phone.length < 4 ||
+        !PHONE_CHARS_PATTERN.test(submission.phone) ||
+        !isSupportedCountry(submission.phoneCountry)
+      ) {
+        return yield* new InvalidSubmission({
+          code: 'phone',
+          message:
+            'Enter a valid phone number for the selected country (or include + country code).',
+        });
+      }
+      const parsedPhone = parsePhoneNumber(submission.phone, {
+        defaultCountry: submission.phoneCountry,
+        extract: false,
+      });
+      if (!parsedPhone?.isValid()) {
+        return yield* new InvalidSubmission({
+          code: 'phone',
+          message:
+            'Enter a valid phone number for the selected country (or include + country code).',
+        });
+      }
+      normalizedPhone = parsedPhone.number;
+    }
 
     const uniqueStack = Array.from(new Set(submission.stack));
     const digest = yield* Effect.promise(() =>
@@ -126,7 +182,7 @@ export const submitContact = (
         new TextEncoder().encode(
           JSON.stringify({
             fullName: submission.fullName,
-            workEmail: submission.workEmail,
+            workEmail: normalizedEmail,
             phone: normalizedPhone,
             company: submission.company,
             monthlyOrders: submission.monthlyOrders,
@@ -140,14 +196,18 @@ export const submitContact = (
       byte.toString(16).padStart(2, '0'),
     ).join('');
 
+    const subject = normalizedPhone
+      ? `60s callback: ${oneLine(submission.fullName)} (${oneLine(submission.company)}) — ${normalizedPhone}`
+      : `Leakage audit request: ${oneLine(submission.fullName)} (${oneLine(submission.company)})`;
+
     const mailer = yield* ResendMailer;
     const receiptId = yield* mailer.send({
       idempotencyKey: `contact/${submission.submissionId}/${fingerprint}`,
       message: {
         to: [CONTACT_INBOX],
-        replyTo: submission.workEmail,
-        subject: `60s callback: ${oneLine(submission.fullName)} (${oneLine(submission.company)}) — ${normalizedPhone}`,
-        text: buildEmailText(submission, normalizedPhone, uniqueStack),
+        ...(normalizedEmail ? { replyTo: normalizedEmail } : {}),
+        subject,
+        text: buildEmailText(submission, normalizedEmail, normalizedPhone, uniqueStack),
       },
     });
 
@@ -158,7 +218,7 @@ export const submitContact = (
         confirmation: {
           referenceId: makeReferenceId(receiptId),
           company: submission.company,
-          workEmail: submission.workEmail,
+          workEmail: normalizedEmail,
           phone: normalizedPhone,
           connectedStackCount: uniqueStack.length,
           estimatedAuditHours: ESTIMATED_AUDIT_HOURS,
@@ -166,7 +226,9 @@ export const submitContact = (
       },
     } satisfies ContactHttpResult;
   }).pipe(
-    Effect.catchTag('InvalidSubmission', () => Effect.succeed(failureResult('invalid'))),
+    Effect.catchTag('InvalidSubmission', (error) =>
+      Effect.succeed(failureResult('invalid', error.message, error.code)),
+    ),
     Effect.catchTag('ResendError', (error) =>
       Effect.logError('Contact email delivery failed', {
         kind: error.kind,
