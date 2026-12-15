@@ -93,7 +93,7 @@
               script = "deploy";
               smokeCheck = ''
                 agent="essor-deploy-check/1.0 (+https://github.com/Essor-Systems/Wesbite)"
-                access="https://malix-labs.cloudflareaccess.com/"
+                access="https://essorsystems.cloudflareaccess.com/"
                 home=$(curl -s -A "$agent" -o /dev/null -w '%{http_code} %{redirect_url}' https://essorsystems.com/)
                 echo "home answered ''${home%% *}"
                 if [ "$SITE_IS_PUBLIC" = true ]; then
