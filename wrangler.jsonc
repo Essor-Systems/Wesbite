@@ -2,8 +2,9 @@
 	"$schema": "./node_modules/wrangler/config-schema.json",
 	// GitHub Actions (.github/workflows/deploy.yml) deploys the "wesbite" Worker from the main branch.
 	"name": "wesbite",
-	"workers_dev": true,
-	"preview_urls": true,
+	"workers_dev": false,
+	"preview_urls": false,
+	"routes": [{ "pattern": "essorsystems.com", "custom_domain": true }],
 	"main": "./src/worker.ts",
 	"compatibility_date": "2026-11-24",
 	"compatibility_flags": ["nodejs_compat"],
@@ -26,6 +27,7 @@
 	"env": {
 		"preview": {
 			"name": "wesbite-preview",
+			"routes": [],
 			"workers_dev": true,
 			"preview_urls": true,
 			"observability": {

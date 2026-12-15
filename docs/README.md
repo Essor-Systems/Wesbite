@@ -64,9 +64,11 @@ Run `bun run infra:plan` before `bun run infra:deploy`. Both use the shared `ess
 
 Credential provisioning is separate. Review with `bunx alchemy plan --stage prod infra/credentials.ts`. Its first deployment creates an account token and overwrites the GitHub Actions secret `CLOUDFLARE_API_TOKEN`. Use it only for a coordinated credential change.
 
+Wrangler declares `essorsystems.com` as the sole production Worker domain. Production disables `workers.dev` and version preview URLs. The separate preview Worker has no custom domains and keeps its Workers URLs.
+
 ### Existing Cloudflare resources outside these stacks
 
-- The apex custom domain points to `wesbite`. The assets hostname belongs to the `essor-assets` R2 bucket. Their DNS records are service-managed.
+- The assets hostname belongs to the `essor-assets` R2 bucket. R2 manages its DNS record.
 - Access protects `essorsystems.com/admin` and the preview Worker. Preserve their policies when importing these applications. Production's homepage is public.
 - Both Workers have a separately provisioned Resend secret. The older preview Worker also has a D1 binding and Access variables absent from the current Worker code. Review those bindings before replacing preview.
 
