@@ -1,0 +1,36 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // GitHub Actions (.github/workflows/ci.yml) deploys the "wesbite" Worker from the main branch.
+  "name": "wesbite",
+  "main": "./src/worker.ts",
+  "compatibility_date": "2026-11-24",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true },
+  },
+  "assets": {
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "none",
+    "run_worker_first": ["/", "/api/*"],
+  },
+  // Set RESEND_API_KEY as a Cloudflare secret (`wrangler secret put RESEND_API_KEY`) or in
+  // `.dev.vars` locally so `/api/contact` can deliver audit requests through Resend.
+  "vars": {
+    "CONTACT_FROM_EMAIL": "site@essorsystems.com",
+  },
+  // The preview environment is a second Worker, "wesbite-preview", which GitHub Actions deploys
+  // from the `preview` branch. It does not inherit vars, so they are repeated here.
+  "env": {
+    "preview": {
+      "name": "wesbite-preview",
+      "observability": {
+        "enabled": true,
+        "traces": { "enabled": true },
+      },
+      "vars": {
+        "CONTACT_FROM_EMAIL": "site@essorsystems.com",
+      },
+    },
+  },
+}

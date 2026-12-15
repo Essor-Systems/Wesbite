@@ -1,0 +1,9 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.solid.json" },
+    { "path": "./tsconfig.scene.json" },
+    { "path": "./tsconfig.worker.json" },
+    { "path": "./tsconfig.infra.json" }
+  ]
+}

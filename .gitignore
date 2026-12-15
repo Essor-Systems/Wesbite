@@ -1,8 +1,42 @@
-# Nix
-result
-result-*
+# dependencies (bun install)
+node_modules
 
-# Local Tooling
-.direnv/
-.envrc.local
-.pre-commit-config.yaml
+# output
+out
+dist
+*.tgz
+
+# code coverage
+coverage
+*.lcov
+
+# logs
+logs
+_.log
+report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
+
+# dotenv environment variable files
+.env
+.env.development.local
+.env.test.local
+.env.production.local
+.env.local
+
+# caches
+.eslintcache
+.cache
+*.tsbuildinfo
+
+# IntelliJ based IDEs
+.idea
+
+# Finder (MacOS) folder config
+.DS_Store
+
+# Cloudflare local state and secrets
+.wrangler/
+.alchemy/
+.dev.vars
+
+.env.*
+!.env.example
