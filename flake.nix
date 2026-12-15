@@ -53,7 +53,7 @@
               ];
               text = ''
                 export CLOUDFLARE_ACCOUNT_ID="''${CLOUDFLARE_ACCOUNT_ID:-1a171a3b7118ba20b4a054618a0bec0c}"
-                export SITE_IS_PUBLIC="''${SITE_IS_PUBLIC:-true}"
+                export SITE_IS_PUBLIC="''${SITE_IS_PUBLIC:-false}"
                 bun install --frozen-lockfile
                 bun run ${script}
                 ${smokeCheck}
