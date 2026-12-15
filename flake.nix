@@ -53,7 +53,6 @@
               ];
               text = ''
                 export CLOUDFLARE_ACCOUNT_ID="''${CLOUDFLARE_ACCOUNT_ID:-1a171a3b7118ba20b4a054618a0bec0c}"
-                export SITE_IS_PUBLIC="''${SITE_IS_PUBLIC:-false}"
                 bun install --frozen-lockfile
                 bun run ${script}
                 ${smokeCheck}
@@ -93,27 +92,24 @@
               script = "deploy";
               smokeCheck = ''
                 agent="essor-deploy-check/1.0 (+https://github.com/Essor-Systems/Wesbite)"
-                access="https://essorsystems.cloudflareaccess.com/"
-                home=$(curl -s -A "$agent" -o /dev/null -w '%{http_code} %{redirect_url}' https://essorsystems.com/)
+                home=$(curl -sS -A "$agent" -o /dev/null -w '%{http_code} %{redirect_url}' https://essorsystems.com/)
                 echo "home answered ''${home%% *}"
-                if [ "$SITE_IS_PUBLIC" = true ]; then
-                  test "''${home%% *}" = 302
-                  [[ "''${home#* }" == "https://essorsystems.com/reconciliation" ]]
-                  reconciliation=$(curl -s -A "$agent" -o /dev/null -w '%{http_code}' https://essorsystems.com/reconciliation)
-                  echo "reconciliation answered $reconciliation"
-                  test "$reconciliation" = 200
-                else
-                  [[ "''${home#* }" == "$access"* ]]
-                fi
+                [[ "$home" == "302 https://essorsystems.com/reconciliation" ]]
+                reconciliation=$(curl -sS -A "$agent" -o /dev/null -w '%{http_code}' https://essorsystems.com/reconciliation)
+                echo "reconciliation answered $reconciliation"
+                test "$reconciliation" = 200
+                admin=$(curl -sS -A "$agent" -o /dev/null -w '%{http_code} %{redirect_url}' https://essorsystems.com/admin)
+                echo "admin answered ''${admin%% *}"
+                [[ "$admin" == "302 https://essorsystems.cloudflareaccess.com/cdn-cgi/access/login/"* ]]
               '';
             };
             deploy-preview = mkDeploy {
               name = "deploy-preview";
               script = "deploy:preview";
               smokeCheck = ''
-                code=$(curl -s -o /dev/null -w '%{http_code}' https://wesbite-preview.essorsystems.workers.dev/)
-                echo "preview answered $code"
-                test "$code" = 200 || test "$code" = 302
+                preview=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' https://wesbite-preview.essorsystems.workers.dev/)
+                echo "preview answered ''${preview%% *}"
+                [[ "$preview" == "302 https://essorsystems.cloudflareaccess.com/cdn-cgi/access/login/"* ]]
               '';
             };
           };
