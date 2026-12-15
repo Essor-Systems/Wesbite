@@ -1,143 +1,98 @@
-# [@Malix-Labs](https://github.com/Malix-Labs) General [Repository Template](https://docs.github.com/repositories/creating-and-managing-repositories/creating-a-repository-from-a-template)
+# Essor Systems
 
-After creating a repository from the [@Malix-Labs](https://github.com/Malix-Labs) [repository template](https://docs.github.com/repositories/creating-and-managing-repositories/creating-a-repository-from-a-template), this file is to be cleared.
-It is accessible online at <https://github.com/Malix-Labs/Template#readme>
+Website for Essor Systems — automated financial reconciliation across Stripe, SAP, Chronopost, 3PLs, carriers, suppliers, and accounting ledgers. Runs on Cloudflare Workers with static edge assets and a Resend-backed contact API.
 
-## Usage
+- **UI:** [SolidJS 2](https://github.com/solidjs/solid) with [`@ui-sdk/solid`](https://github.com/ui-sdk/ui-sdk) primitives and [Tailwind CSS v4](https://tailwindcss.com), plus Lucide icons (`@lucide/solid`).
+- **3D Scene:** [React Three Fiber](https://r3f.docs.pmnd.rs) + Three.js (`src/scene/`) for the responsive background constellation and falling `€` animation.
+- **Backend:** Cloudflare Worker (`src/worker.ts`) with [Effect](https://effect.website) v4 services delivering audit requests through [Resend](https://resend.com).
+- **IaC:** [Alchemy](https://alchemy.run) stacks in `alchemy.run.ts` (site Worker) and `infra/platform.ts` (DNS, redirects, zone settings, GitHub deploy token).
+- **Tooling:** Bun, Vite 8, TypeScript, Oxlint, and Oxfmt.
 
-1. [ ] [Create a repository from this template](https://docs.github.com/repositories/creating-and-managing-repositories/creating-a-repository-from-a-template#creating-a-repository-from-a-template)
-2. [ ] Search "`github.com/Essor-Systems/<REPOSITORY>`" and replace all "`<REPOSITORY>`" by the Repository name
-3. [ ] Apply [GitHub settings & rulesets](https://github.com/Malix-Labs/Template-Infra) (either via Terranix + OpenTofu or `nix run github:Malix-Labs/Template-Infra -- <USERNAME>/<REPOSITORY>`)
+## Run locally
 
-Companion repositories:
+```sh
+bun install
+cp .env.example .dev.vars
+bun run dev
+```
 
-- [Malix-Labs/Template-Nix](https://github.com/Malix-Labs/Template-Nix): reusable `flake-parts` formatting, linting, and devShell defaults
-- [Malix-Labs/Template-Infra](https://github.com/Malix-Labs/Template-Infra): reusable Terranix + OpenTofu modules and single-repo bootstrapper for GitHub settings and rulesets
-- [Malix-Labs/remplate](https://github.com/Malix-Labs/remplate): single-root Git template syncing CLI & reusable GitHub Workflow
+Open the local URL printed by Vite. To test live email delivery locally, set `RESEND_API_KEY` in `.dev.vars`. Without it, `POST /api/contact` validates submissions and returns HTTP `503` cleanly without crashing.
 
-## Features
+## How it is organised
 
-### Branching
+```
+reconciliation/
+  index.html       Reconciliation offer entry mounting both the 3D scene and Solid UI (`/reconciliation`)
+src/
+  main.tsx         SolidJS entry
+  index.css        Tailwind v4 entry, theme tokens, and liquid glass styles
+  ui/              SolidJS UI components (Navbar, LiveLeakTicker, VaultRecoveryAndDemo, LiquidGlass)
+  scene/           React Three Fiber 3D background (entry, LeakageScene, BrandNodes, TrackingLines, LostCoins)
+  engine/          Leakage estimator, liquid glass refraction, and theme/scroll stores
+  shared/          Shared Effect v4 schemas and constants used by both client and Worker
+  server/          Worker-only Effect services (ResendMailer, contact submission, HTTP guards)
+  worker.ts        Cloudflare Worker entry redirecting `/` -> `/reconciliation` and serving `/api/contact`
+infra/
+  constants.ts     Cloudflare account, zone, and domain identifiers
+  dns-records.ts   DNS records for essorsystems.com
+  platform.ts      Alchemy platform stack (DNS, redirects, zone settings, GitHub deploy token)
+alchemy.run.ts     Alchemy app stack deploying the Vite Worker
+wrangler.jsonc     Wrangler configuration for production (`wesbite`) and preview (`wesbite-preview`)
+```
 
-Inspired by [Trunk-Based Development](https://trunkbaseddevelopment.com/) / [GitHub Flow](https://docs.github.com/get-started/using-github/github-flow)
+## Contact form & Resend
 
-- **Default (`main`/`master`)**: the single source of truth, fully protected
-- **Issues (`issue/*`)**: short-lived branches for individual issues
-- **Archives (`archive/**/*`)**: branches for archival purposes
-- **Releases (`release/*`)**: branches for preparing a release
-	- **Releases' Issues (`release/*/issue/*`)**: issue work scoped under a specific release
-	- **Releases' Archives (`release/*/archive/**/*`)**: archival work scoped under a specific release
+The audit request form in `src/ui/VaultRecoveryAndDemo.tsx` submits JSON to `POST /api/contact` with:
 
-### Tags
+- `fullName`, `workEmail`, `phoneCountry`, `phone`, `company`, `monthlyOrders`, `stack`, `notes`
+- `submissionId` (UUID v4, used to construct Resend's `Idempotency-Key` header)
+- `website` (hidden honeypot field)
+- Optional estimator context (`estimatedAnnualLeakageUsd`, `estimatedMonthlyOrders`, `estimatedAvgOrderValue`)
 
-Optimized for [Continuous Deployment (CD)](https://wikipedia.org/wiki/Continuous_deployment)
+`src/worker.ts` enforces same-origin checks (`Sec-Fetch-Site`, `Origin`, `Referer`), enforces a 24 KB body limit, validates the payload against `ContactRequestSchema` (`src/shared/contact.ts`), and delivers the email via Resend (`POST https://api.resend.com/emails`) to `contact@essorsystems.com` with `reply_to` set to `workEmail` and `from` set to `CONTACT_FROM_EMAIL`.
 
-Using [Semantic Versioning (SemVer)](https://semver.org/) _(current: [v2](https://semver.org/spec/v2.0.0.html))_
+Ensure the sender domain (`essorsystems.com`) is verified in Resend and set `RESEND_API_KEY` on both Workers:
 
-Each push to the default branch should be tagged with a SemVer Tag
+```sh
+bunx wrangler secret put RESEND_API_KEY
+bunx wrangler secret put RESEND_API_KEY --env preview
+```
 
-Non-SemVer Tags are not encouraged (at least not for long-lived purposes) but allowed
+## Infrastructure as Code (Alchemy)
 
-### GitHub Releases
+- **Site stack (`alchemy.run.ts`):** deploys the Vite Worker with SPA assets and `RESEND_API_KEY` secret binding.
+  ```sh
+  bun run site:plan
+  bun run site:deploy
+  ```
+- **Platform stack (`infra/platform.ts`):** manages DNS records, `booking.` and `www.` redirects, zone TLS settings, and the GitHub Actions `CLOUDFLARE_API_TOKEN` secret.
+  ```sh
+  bun run infra:plan
+  bun run infra:deploy
+  ```
 
-Optimized for [Continuous Deployment (CD)](https://wikipedia.org/wiki/Continuous_deployment)
+## Environments & CI
 
-Each SemVer Tag pushed to the default branch is meant to be released
+|               | Production       | Preview                  |
+| ------------- | ---------------- | ------------------------ |
+| Worker        | `wesbite`        | `wesbite-preview`        |
+| Deployed from | `main`           | `preview`                |
+| Deploy        | `bun run deploy` | `bun run deploy:preview` |
 
-### Deployments
+GitHub Actions (`.github/workflows/ci.yml`) runs formatting, linting, type checks, production/preview builds, and Wrangler dry-run deploys on every PR and push, then deploys pushes on `main` and `preview`.
 
-Optimized for [Continuous Deployment (CD)](https://wikipedia.org/wiki/Continuous_deployment)
+After changing `wrangler.jsonc`, refresh generated Worker types with:
 
-Each GitHub Release is meant to be deployed
+```sh
+bun run cf-typegen
+```
 
-Deployments are meant to be executed from a pipeline (preferably GitHub Workflow) triggered by the GitHub Deployments
+## Checks
 
-### [Rulesets](https://docs.github.com/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets)
-
-Managed declaratively via [Malix-Labs/Template-Infra](https://github.com/Malix-Labs/Template-Infra):
-
-| Type | Name | Status | Bypass | Targets | Rules |
-| --- | --- | --- | --- | --- | --- |
-| Branch | Archives | Active | <ul><li>Repository admin _(Role)_ - Always allow</li><li>Maintainer _(Role)_ - Always allow</li><li>Dependabot _(App • github)_ - Always allow _(opt-in)_</li></ul> | <ul><li>+ `archive/**/*`</li><li>+ `release/*/archive/**/*`</li></ul> | <ul><li>Restrict updates</li><li>Restrict deletions</li><li>Block force pushes</li></ul> |
-| Branch | Issues | Active | <ul><li>Repository admin _(Role)_ - Always allow</li><li>Maintainer _(Role)_ - Always allow</li><li>Dependabot _(App • github)_ - Always allow _(opt-in)_</li></ul> | <ul><li>+ `issue/*`</li><li>+ `release/*/issue/*`</li></ul> | <ul><li>Restrict creations</li><li>Restrict deletions</li><li>Block force pushes</li></ul> |
-| Branch | Production - Constructive | Active | <ul><li>Repository admin _(Role)_ - Always allow</li><li>Maintainer _(Role)_ - Allow for pull requests only</li><li>Dependabot _(App • github)_ - Always allow _(opt-in)_</li></ul> | <ul><li>+ Default</li><li>+ `release/*`</li></ul> | <ul><li>Restrict creations</li><li>Require signed commits</li><li>Require a pull request before merging<ul><li>Required approvals: 0</li><li>Dismiss stale pull request approvals when new commits are pushed</li><li>Require review from Code Owners</li><li>Require approval of the most recent reviewable push</li><li>Require conversation resolution before merging</li></ul></li><li>Require code scanning results<ul><li>CodeQL - High or higher - Errors</li></ul></li></ul> |
-| Branch | Production - Destructive | Active | <ul><li>Repository admin _(Role)_ - Always allow</li></ul> | <ul><li>+ Default</li><li>+ `release/*`</li></ul> | <ul><li>Restrict deletions</li><li>Block force pushes</li></ul> |
-| Tag | Semantic Versioning - Constructive | Active | <ul><li>Repository admin _(Role)_</li><li>Maintainer _(Role)_</li><li>Dependabot _(App • github)_ _(opt-in)_</li></ul> | <ul><li>+ `v[0-9]*`</li></ul> | <ul><li>Restrict creations</li><li>Restrict updates</li><li>Require signatures</li></ul> |
-| Tag | Semantic Versioning - Destructive | Active | <ul><li>Repository admin _(Role)_</li></ul> | <ul><li>+ `v[0-9]*`</li></ul> | <ul><li>Restrict deletions</li><li>Block force pushes</li></ul> |
-
-### [GitHub Issue Types](https://docs.github.com/issues/tracking-your-work-with-issues/using-issues/managing-issue-types-in-an-organization)
-
-Configured at the account/organization level:
-
-| Name | Description | Color |
-| --- | --- | --- |
-| Bug | Undesirable Behavior | Orange |
-| Feature | New Functionality | Green |
-| Update | | Yellow |
-| Enhancement | Work on Existing Functionality | Blue |
-| Deprecation | | Red |
-
-### GitHub Issue Fields
-
-Configured at the account/organization level (Public, Single Select, pinned to all issue types):
-
-| Field | Options |
-| --- | --- |
-| Effort | Extreme, Hard, Medium, Easy, Trivial |
-| Priority | Urgent, High, Medium, Low, Minor |
-
-### [GitHub Milestones](https://docs.github.com/issues/using-labels-and-milestones-to-track-work/creating-and-editing-milestones-for-issues-and-pull-requests)
-
-- "v1.0.0"
-
-### [GitHub Issue and Pull Request Template](https://docs.github.com/communities/using-templates-to-encourage-useful-issues-and-pull-requests/about-issue-and-pull-request-templates)
-
-### [GitHub Project Template](https://docs.github.com/issues/planning-and-tracking-with-projects/managing-your-project/managing-project-templates-in-your-organization#copying-a-project-as-a-template)
-
-The best starting [GitHub project template](https://docs.github.com/issues/planning-and-tracking-with-projects/managing-your-project/managing-project-templates-in-your-organization#copying-a-project-as-a-template) for any project scale
-
-### [GitHub Discussions Sections & Categories](https://docs.github.com/discussions/managing-discussions-for-your-community/managing-categories-for-discussions)
-
-#### Sections
-
-| Name | Emoji | Categories |
-| --- | --- | --- |
-| Development | 🧑‍💻 | None |
-| Usage | ✔️ | None |
-
-#### Categories
-
-| Name | Emoji | Description | Format | Section |
-| --- | --- | --- | --- | --- |
-| Announcements | 📣 | | Announcement | None |
-| General | 💬 | | Open-ended discussion | None |
-| Questions | ❔ | | Question / Answer | None |
-| Poll | 🗳️ | | Poll | None |
-
-### [GitHub Discussion Category Form](https://docs.github.com/discussions/managing-discussions-for-your-community/creating-discussion-category-forms)
-
-### GitHub Actions
-
-- **CI (`build.yml`, `check.yml`, `hestia-gc.yml`)**: Nix build, flake checks, and cache GC via [Malix-Labs/CIX](https://github.com/Malix-Labs/CIX)
-- **Template Sync (`remplate.yml`)**: Daily upstream template sync via [Malix-Labs/remplate](https://github.com/Malix-Labs/remplate)
-
-Planned:
-
-- On issue create:
-	- [ ] [Create a branch named as the issue ID and link it to the created issue](https://docs.github.com/issues/tracking-your-work-with-issues/creating-a-branch-for-an-issue)
-		- On first commit push to this branch:
-			- [ ] Create a [draft pull request](https://docs.github.com/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/changing-the-stage-of-a-pull-request#marking-a-pull-request-as-ready-for-review) to the [parent issue](https://docs.github.com/issues/managing-your-tasks-with-tasklists/about-tasklists#about-tasklists-and-issue-hierarchy:~:text=You%20can%20create-,parent,-and%20child%20relationships) if any, else `main`
-- On push to `main`:
-	- [ ] Create a [draft release](https://docs.github.com/repositories/releasing-projects-on-github/managing-releases-in-a-repository#:~:text=release%20later%2C%20click-,Save%20draft,-.%20You%20can%20then) with a tag annotated with the latest semver tag incremented by one patch
-
-### GitHub Files
-
-Fully featured with GitHub community health and configuration files (account/org-wide defaults can be hosted in a `.github` repository such as [Malix-Labs/.github](https://github.com/Malix-Labs/.github)).
-
-### GitHub Settings
-
-Managed declaratively via [Malix-Labs/Template-Infra](https://github.com/Malix-Labs/Template-Infra) (non-default settings applied on top of GitHub's defaults):
-
-- **Features**: Discussions enabled, Wiki disabled
-- **Pull Requests**: Merge commit title `PR_TITLE` with blank body, auto-merge enabled, always suggest updating PR branches, automatically delete head branches
-- **Security**: Vulnerability alerts (Dependabot alerts) enabled
+```sh
+bun run fmt:check
+bun run lint
+bun run check
+bun run build
+bunx wrangler deploy --dry-run
+```
