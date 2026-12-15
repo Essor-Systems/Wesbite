@@ -37,7 +37,7 @@ infra/
 	dns-records.ts   DNS records for essorsystems.com
 	platform.ts      Alchemy platform stack (DNS, redirects, zone settings, identity providers)
 	credentials.ts   Separate Alchemy stack for intentional deploy credential provisioning
-wrangler.jsonc     Wrangler configuration for production (`wesbite`) and preview (`wesbite-preview`)
+wrangler.jsonc     Wrangler configuration for production (`wesbite`)
 ```
 
 ## Contact form & Resend
@@ -51,11 +51,10 @@ The audit request form in `src/ui/VaultRecoveryAndDemo.tsx` submits JSON to `POS
 
 `src/worker.ts` enforces same-origin checks (`Sec-Fetch-Site`, `Origin`, `Referer`), enforces a 24 KB body limit, validates the payload against `ContactRequestSchema` (`src/shared/contact.ts`), and delivers the email via Resend (`POST https://api.resend.com/emails`) to `contact@essorsystems.com` with `reply_to` set to `workEmail` and `from` set to `CONTACT_FROM_EMAIL`.
 
-Ensure the sender domain (`essorsystems.com`) is verified in Resend and set `RESEND_API_KEY` on both Workers:
+Ensure the sender domain (`essorsystems.com`) is verified in Resend and set `RESEND_API_KEY` on the production Worker.
 
 ```sh
 bunx wrangler secret put RESEND_API_KEY
-bunx wrangler secret put RESEND_API_KEY --env preview
 ```
 
 ## Infrastructure as Code (Alchemy)
@@ -64,23 +63,17 @@ Run `bun run infra:plan` before `bun run infra:deploy`. Both use the shared `ess
 
 Credential provisioning is separate. Review with `bunx alchemy plan --stage prod infra/credentials.ts`. Its first deployment creates an account token and overwrites the GitHub Actions secret `CLOUDFLARE_API_TOKEN`. Use it only for a coordinated credential change.
 
-Wrangler declares `essorsystems.com` as the sole production Worker domain. Production disables `workers.dev` and version preview URLs. The separate preview Worker has no custom domains and keeps its Workers URLs.
+Wrangler declares `essorsystems.com` as the sole production Worker domain. Production disables `workers.dev` and version preview URLs.
 
 ### Existing Cloudflare resources outside these stacks
 
 - The assets hostname belongs to the `essor-assets` R2 bucket. R2 manages its DNS record.
-- Access protects `essorsystems.com/admin` and the preview Worker. Preserve their policies when importing these applications. Production's homepage is public.
-- Both Workers have a separately provisioned Resend secret. The older preview Worker also has a D1 binding and Access variables absent from the current Worker code. Review those bindings before replacing preview.
+- Access protects `essorsystems.com/admin`. The homepage is public.
+- The Worker uses a separately provisioned Resend secret.
 
-## Environments & CI
+## Production deployment
 
-|               | Production       | Preview                  |
-| ------------- | ---------------- | ------------------------ |
-| Worker        | `wesbite`        | `wesbite-preview`        |
-| Deployed from | `main`           | `preview`                |
-| Deploy        | `bun run deploy` | `bun run deploy:preview` |
-
-GitHub Actions (`.github/workflows/deploy.yml`) runs the Nix deploy packages, which build with Vite and deploy with Wrangler. The smoke checks verify the public production redirect, reconciliation page, and Access redirects for admin and preview. No Cloudflare Git build trigger is needed.
+GitHub Actions (`.github/workflows/deploy.yml`) deploys `wesbite` from `main` via `nix run .#deploy`. This builds with Vite, deploys with Wrangler and checks the public homepage redirect, reconciliation page and admin Access redirect.
 
 After changing `wrangler.jsonc`, refresh generated Worker types with:
 

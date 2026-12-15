@@ -22,21 +22,4 @@
 	"vars": {
 		"CONTACT_FROM_EMAIL": "site@essorsystems.com",
 	},
-	// The preview environment is a second Worker, "wesbite-preview", which GitHub Actions deploys
-	// from the `preview` branch. It does not inherit vars, so they are repeated here.
-	"env": {
-		"preview": {
-			"name": "wesbite-preview",
-			"routes": [],
-			"workers_dev": true,
-			"preview_urls": true,
-			"observability": {
-				"enabled": true,
-				"traces": { "enabled": true },
-			},
-			"vars": {
-				"CONTACT_FROM_EMAIL": "site@essorsystems.com",
-			},
-		},
-	},
 }
