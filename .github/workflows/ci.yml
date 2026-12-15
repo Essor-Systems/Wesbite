@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -55,7 +55,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: 1a171a3b7118ba20b4a054618a0bec0c
       DEPLOY_SCRIPT: ${{ github.ref == 'refs/heads/main' && 'deploy' || 'deploy:preview' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 24
