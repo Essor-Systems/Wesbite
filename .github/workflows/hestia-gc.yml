@@ -1,11 +1,11 @@
-name: "Hestia Cache GC"
+name: 'Hestia Cache GC'
 
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers]
-    workflows: ["Build"]
+    workflows: ['Build']
     types: [completed]
   schedule:
-    - cron: "0 0 * * 1,4"
+    - cron: '0 0 * * 1,4'
   workflow_dispatch:
 
 permissions:

@@ -6,167 +6,167 @@
  * Follows the browser's light/dark preference automatically.
  */
 :root {
-  color-scheme: light;
-  --background: #ffffff;
-  --sunken: #f5f5f5;
-  --surface: #f4f4f4;
-  --surface-raised: #ffffff;
-  --surface-hover: #eaeaea;
+	color-scheme: light;
+	--background: #ffffff;
+	--sunken: #f5f5f5;
+	--surface: #f4f4f4;
+	--surface-raised: #ffffff;
+	--surface-hover: #eaeaea;
 
-  --foreground: #141414;
-  --foreground-soft: #3d3d3d;
-  --muted: #666666;
-  --muted-faint: #8f8f8f;
+	--foreground: #141414;
+	--foreground-soft: #3d3d3d;
+	--muted: #666666;
+	--muted-faint: #8f8f8f;
 
-  --primary: #000000;
-  --primary-foreground: #ffffff;
-  --secondary: #ebebeb;
-  --secondary-foreground: #141414;
-  --coin-accent: var(--foreground);
-  --error: #b91c1c;
+	--primary: #000000;
+	--primary-foreground: #ffffff;
+	--secondary: #ebebeb;
+	--secondary-foreground: #141414;
+	--coin-accent: var(--foreground);
+	--error: #b91c1c;
 
-  --border-subtle: rgb(0 0 0 / 0.08);
-  --border-color: rgb(0 0 0 / 0.12);
-  --border-strong: rgb(0 0 0 / 0.22);
+	--border-subtle: rgb(0 0 0 / 0.08);
+	--border-color: rgb(0 0 0 / 0.12);
+	--border-strong: rgb(0 0 0 / 0.22);
 
-  --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.85), inset 0 -1px 0 rgb(0 0 0 / 0.08);
-  --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 12px 32px -12px rgb(0 0 0 / 0.12);
+	--glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.85), inset 0 -1px 0 rgb(0 0 0 / 0.08);
+	--glass-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 12px 32px -12px rgb(0 0 0 / 0.12);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    color-scheme: dark;
-    --background: #000000;
-    --sunken: #000000;
-    --surface: #141414;
-    --surface-raised: #000000;
-    --surface-hover: #1c1c1c;
+	:root:not([data-theme='light']) {
+		color-scheme: dark;
+		--background: #000000;
+		--sunken: #000000;
+		--surface: #141414;
+		--surface-raised: #000000;
+		--surface-hover: #1c1c1c;
 
-    --foreground: #ededed;
-    --foreground-soft: #a1a1a1;
-    --muted: #7c7c7c;
-    --muted-faint: #5c5c5c;
+		--foreground: #ededed;
+		--foreground-soft: #a1a1a1;
+		--muted: #7c7c7c;
+		--muted-faint: #5c5c5c;
 
-    --primary: #ffffff;
-    --primary-foreground: #000000;
-    --secondary: #202020;
-    --secondary-foreground: #ededed;
-    --coin-accent: #ffffff;
-    --error: #f87171;
+		--primary: #ffffff;
+		--primary-foreground: #000000;
+		--secondary: #202020;
+		--secondary-foreground: #ededed;
+		--coin-accent: #ffffff;
+		--error: #f87171;
 
-    --border-subtle: rgb(255 255 255 / 0.1);
-    --border-color: rgb(255 255 255 / 0.16);
-    --border-strong: rgb(255 255 255 / 0.28);
+		--border-subtle: rgb(255 255 255 / 0.1);
+		--border-color: rgb(255 255 255 / 0.16);
+		--border-strong: rgb(255 255 255 / 0.28);
 
-    --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1px 0 rgb(255 255 255 / 0.06);
-    --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 36px -12px rgb(0 0 0 / 0.55);
-  }
+		--glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1px 0 rgb(255 255 255 / 0.06);
+		--glass-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 36px -12px rgb(0 0 0 / 0.55);
+	}
 }
 
 :root[data-theme='dark'] {
-  color-scheme: dark;
-  --background: #000000;
-  --sunken: #000000;
-  --surface: #141414;
-  --surface-raised: #000000;
-  --surface-hover: #1c1c1c;
+	color-scheme: dark;
+	--background: #000000;
+	--sunken: #000000;
+	--surface: #141414;
+	--surface-raised: #000000;
+	--surface-hover: #1c1c1c;
 
-  --foreground: #ededed;
-  --foreground-soft: #a1a1a1;
-  --muted: #7c7c7c;
-  --muted-faint: #5c5c5c;
+	--foreground: #ededed;
+	--foreground-soft: #a1a1a1;
+	--muted: #7c7c7c;
+	--muted-faint: #5c5c5c;
 
-  --primary: #ffffff;
-  --primary-foreground: #000000;
-  --secondary: #202020;
-  --secondary-foreground: #ededed;
-  --coin-accent: #ffffff;
-  --error: #f87171;
+	--primary: #ffffff;
+	--primary-foreground: #000000;
+	--secondary: #202020;
+	--secondary-foreground: #ededed;
+	--coin-accent: #ffffff;
+	--error: #f87171;
 
-  --border-subtle: rgb(255 255 255 / 0.1);
-  --border-color: rgb(255 255 255 / 0.16);
-  --border-strong: rgb(255 255 255 / 0.28);
+	--border-subtle: rgb(255 255 255 / 0.1);
+	--border-color: rgb(255 255 255 / 0.16);
+	--border-strong: rgb(255 255 255 / 0.28);
 
-  --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1px 0 rgb(255 255 255 / 0.06);
-  --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 36px -12px rgb(0 0 0 / 0.55);
+	--glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1px 0 rgb(255 255 255 / 0.06);
+	--glass-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 36px -12px rgb(0 0 0 / 0.55);
 }
 
 @theme inline {
-  --font-sans: 'Geist Variable', 'Geist', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SF Mono', monospace;
+	--font-sans: 'Geist Variable', 'Geist', ui-sans-serif, system-ui, sans-serif;
+	--font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SF Mono', monospace;
 
-  --color-background: var(--background);
-  --color-sunken: var(--sunken);
-  --color-surface: var(--surface);
-  --color-surface-raised: var(--surface-raised);
-  --color-surface-hover: var(--surface-hover);
-  --color-foreground: var(--foreground);
-  --color-foreground-soft: var(--foreground-soft);
-  --color-muted: var(--muted);
-  --color-muted-faint: var(--muted-faint);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-coin: var(--coin-accent);
-  --color-error: var(--error);
-  --color-border: var(--border-color);
-  --color-border-subtle: var(--border-subtle);
-  --color-border-strong: var(--border-strong);
+	--color-background: var(--background);
+	--color-sunken: var(--sunken);
+	--color-surface: var(--surface);
+	--color-surface-raised: var(--surface-raised);
+	--color-surface-hover: var(--surface-hover);
+	--color-foreground: var(--foreground);
+	--color-foreground-soft: var(--foreground-soft);
+	--color-muted: var(--muted);
+	--color-muted-faint: var(--muted-faint);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-coin: var(--coin-accent);
+	--color-error: var(--error);
+	--color-border: var(--border-color);
+	--color-border-subtle: var(--border-subtle);
+	--color-border-strong: var(--border-strong);
 
-  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+	--ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
-  html {
-    background: var(--background);
-    color: var(--foreground);
-    font-family: var(--font-sans);
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-    overflow-x: hidden;
-  }
+	html {
+		background: var(--background);
+		color: var(--foreground);
+		font-family: var(--font-sans);
+		-webkit-font-smoothing: antialiased;
+		text-rendering: optimizeLegibility;
+		overflow-x: hidden;
+	}
 
-  body {
-    margin: 0;
-    background: var(--background);
-    color: var(--foreground);
-    font-family: var(--font-sans);
-    font-feature-settings: 'ss01', 'cv11';
-  }
+	body {
+		margin: 0;
+		background: var(--background);
+		color: var(--foreground);
+		font-family: var(--font-sans);
+		font-feature-settings: 'ss01', 'cv11';
+	}
 
-  code,
-  pre,
-  .font-mono {
-    font-family: var(--font-mono);
-    font-feature-settings:
-      'tnum' on,
-      'lnum' on;
-  }
+	code,
+	pre,
+	.font-mono {
+		font-family: var(--font-mono);
+		font-feature-settings:
+			'tnum' on,
+			'lnum' on;
+	}
 
-  ::selection {
-    background: color-mix(in srgb, var(--primary) 16%, transparent);
-  }
+	::selection {
+		background: color-mix(in srgb, var(--primary) 16%, transparent);
+	}
 
-  :focus-visible {
-    outline: 2px solid var(--foreground);
-    outline-offset: 2px;
-  }
+	:focus-visible {
+		outline: 2px solid var(--foreground);
+		outline-offset: 2px;
+	}
 
-  ::-webkit-scrollbar {
-    width: 6px;
-  }
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  ::-webkit-scrollbar-thumb {
-    background: var(--border-strong);
-    border-radius: 999px;
-  }
+	::-webkit-scrollbar {
+		width: 6px;
+	}
+	::-webkit-scrollbar-track {
+		background: transparent;
+	}
+	::-webkit-scrollbar-thumb {
+		background: var(--border-strong);
+		border-radius: 999px;
+	}
 }
 
 /* Clear crystal refractive glass surfaces with crisp specular rim */
 .liquid-refract {
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--glass-rim), var(--glass-shadow);
+	border: 1px solid var(--border-strong);
+	box-shadow: var(--glass-rim), var(--glass-shadow);
 }

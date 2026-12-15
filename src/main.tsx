@@ -6,5 +6,5 @@ import { App } from './ui/App';
 
 const solidContainer = document.getElementById('solid-root');
 if (solidContainer) {
-  render(() => <App />, solidContainer);
+	render(() => <App />, solidContainer);
 }

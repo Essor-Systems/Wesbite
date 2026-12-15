@@ -8,26 +8,26 @@ import { attachLiquidUiListeners } from '../engine/liquidUiPrefs';
  * syncs the React Three Fiber background canvas live, and attaches Liquid UI listeners.
  */
 export function SystemTheme() {
-  onSettled(() => {
-    const detachLiquid = attachLiquidUiListeners();
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const applyTheme = () => {
-      const mode = media.matches ? 'dark' : 'light';
-      document.documentElement.dataset.theme = mode;
-      setThemeMode(mode);
-    };
-    const applyLocale = () => {
-      syncBrowserLocalization();
-    };
-    applyTheme();
-    applyLocale();
-    media.addEventListener('change', applyTheme);
-    window.addEventListener('languagechange', applyLocale);
-    return () => {
-      media.removeEventListener('change', applyTheme);
-      window.removeEventListener('languagechange', applyLocale);
-      detachLiquid();
-    };
-  });
-  return null;
+	onSettled(() => {
+		const detachLiquid = attachLiquidUiListeners();
+		const media = window.matchMedia('(prefers-color-scheme: dark)');
+		const applyTheme = () => {
+			const mode = media.matches ? 'dark' : 'light';
+			document.documentElement.dataset.theme = mode;
+			setThemeMode(mode);
+		};
+		const applyLocale = () => {
+			syncBrowserLocalization();
+		};
+		applyTheme();
+		applyLocale();
+		media.addEventListener('change', applyTheme);
+		window.addEventListener('languagechange', applyLocale);
+		return () => {
+			media.removeEventListener('change', applyTheme);
+			window.removeEventListener('languagechange', applyLocale);
+			detachLiquid();
+		};
+	});
+	return null;
 }
