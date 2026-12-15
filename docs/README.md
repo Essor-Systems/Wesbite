@@ -20,22 +20,22 @@ Open the local URL printed by Vite. To test live email delivery locally, set `RE
 
 ## How it is organised
 
-```
+```text
 reconciliation/
-  index.html       Reconciliation offer entry mounting both the 3D scene and Solid UI (`/reconciliation`)
+	index.html       Reconciliation offer entry mounting both the 3D scene and Solid UI (`/reconciliation`)
 src/
-  main.tsx         SolidJS entry
-  index.css        Tailwind v4 entry, theme tokens, and liquid glass styles
-  ui/              SolidJS UI components (Navbar, LiveLeakTicker, VaultRecoveryAndDemo, LiquidGlass)
-  scene/           React Three Fiber 3D background (entry, LeakageScene, BrandNodes, TrackingLines, LostCoins)
-  engine/          Leakage estimator, liquid glass refraction, and theme/scroll stores
-  shared/          Shared Effect v4 schemas and constants used by both client and Worker
-  server/          Worker-only Effect services (ResendMailer, contact submission, HTTP guards)
-  worker.ts        Cloudflare Worker entry redirecting `/` -> `/reconciliation` and serving `/api/contact`
+	main.tsx         SolidJS entry
+	index.css        Tailwind v4 entry, theme tokens, and liquid glass styles
+	ui/              SolidJS UI components (Navbar, LiveLeakTicker, VaultRecoveryAndDemo, LiquidGlass)
+	scene/           React Three Fiber 3D background (entry, LeakageScene, BrandNodes, TrackingLines, LostCoins)
+	engine/          Leakage estimator, liquid glass refraction, and theme/scroll stores
+	shared/          Shared Effect v4 schemas and constants used by both client and Worker
+	server/          Worker-only Effect services (ResendMailer, contact submission, HTTP guards)
+	worker.ts        Cloudflare Worker entry redirecting `/` -> `/reconciliation` and serving `/api/contact`
 infra/
-  constants.ts     Cloudflare account, zone, and domain identifiers
-  dns-records.ts   DNS records for essorsystems.com
-  platform.ts      Alchemy platform stack (DNS, redirects, zone settings, GitHub deploy token)
+	constants.ts     Cloudflare account, zone, and domain identifiers
+	dns-records.ts   DNS records for essorsystems.com
+	platform.ts      Alchemy platform stack (DNS, redirects, zone settings, GitHub deploy token)
 alchemy.run.ts     Alchemy app stack deploying the Vite Worker
 wrangler.jsonc     Wrangler configuration for production (`wesbite`) and preview (`wesbite-preview`)
 ```
@@ -61,15 +61,18 @@ bunx wrangler secret put RESEND_API_KEY --env preview
 ## Infrastructure as Code (Alchemy)
 
 - **Site stack (`alchemy.run.ts`):** deploys the Vite Worker with SPA assets and `RESEND_API_KEY` secret binding.
-  ```sh
-  bun run site:plan
-  bun run site:deploy
-  ```
+
+	```sh
+	bun run site:plan
+	bun run site:deploy
+	```
+
 - **Platform stack (`infra/platform.ts`):** manages DNS records, `booking.` and `www.` redirects, zone TLS settings, and the GitHub Actions `CLOUDFLARE_API_TOKEN` secret.
-  ```sh
-  bun run infra:plan
-  bun run infra:deploy
-  ```
+
+	```sh
+	bun run infra:plan
+	bun run infra:deploy
+	```
 
 ## Environments & CI
 

@@ -27,8 +27,107 @@
   };
 
   outputs =
-    inputs@{ flake-parts, template-nix, ... }:
+    inputs@{
+      flake-parts,
+      template-nix,
+      ...
+    }:
     flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [ template-nix.flakeModules.default ];
+
+      perSystem =
+        { pkgs, ... }:
+        let
+          mkDeploy =
+            {
+              name,
+              script,
+              smokeCheck,
+            }:
+            pkgs.writeShellApplication {
+              inherit name;
+              runtimeInputs = with pkgs; [
+                bun
+                nodejs
+                curl
+              ];
+              text = ''
+                export CLOUDFLARE_ACCOUNT_ID="''${CLOUDFLARE_ACCOUNT_ID:-1a171a3b7118ba20b4a054618a0bec0c}"
+                export SITE_IS_PUBLIC="''${SITE_IS_PUBLIC:-false}"
+                bun install --frozen-lockfile
+                bun run ${script}
+                ${smokeCheck}
+              '';
+            };
+
+          mkBunHook = script: {
+            enable = true;
+            name = "bun ${script}";
+            package = pkgs.bun;
+            entry = "${pkgs.writeShellScript "pre-commit-${script}" ''
+              if [ -d node_modules ]; then
+                export PATH="${
+                  pkgs.lib.makeBinPath (
+                    with pkgs;
+                    [
+                      bun
+                      nodejs
+                    ]
+                  )
+                }:$PATH"
+                exec bun run ${script}
+              fi
+            ''}";
+            pass_filenames = false;
+          };
+        in
+        {
+          templateNix.devShell.packages = with pkgs; [
+            bun
+            nodejs
+          ];
+
+          packages = {
+            deploy = mkDeploy {
+              name = "deploy";
+              script = "deploy";
+              smokeCheck = ''
+                agent="essor-deploy-check/1.0 (+https://github.com/Essor-Systems/Wesbite)"
+                access="https://malix-labs.cloudflareaccess.com/"
+                home=$(curl -s -A "$agent" -o /dev/null -w '%{http_code} %{redirect_url}' https://essorsystems.com/)
+                echo "home answered ''${home%% *}"
+                if [ "$SITE_IS_PUBLIC" = true ]; then
+                  test "''${home%% *}" = 302
+                  [[ "''${home#* }" == "https://essorsystems.com/reconciliation" ]]
+                  reconciliation=$(curl -s -A "$agent" -o /dev/null -w '%{http_code}' https://essorsystems.com/reconciliation)
+                  echo "reconciliation answered $reconciliation"
+                  test "$reconciliation" = 200
+                else
+                  [[ "''${home#* }" == "$access"* ]]
+                fi
+              '';
+            };
+            deploy-preview = mkDeploy {
+              name = "deploy-preview";
+              script = "deploy:preview";
+              smokeCheck = ''
+                code=$(curl -s -o /dev/null -w '%{http_code}' https://wesbite-preview.essorsystems.workers.dev/)
+                echo "preview answered $code"
+                test "$code" = 200 || test "$code" = 302
+              '';
+            };
+          };
+
+          pre-commit.settings.hooks = {
+            editorconfig-checker.excludes = [
+              "^src/worker-configuration\\.d\\.ts$"
+              "^src/ui/AnimatedCounter\\.tsx$"
+              "^src/shared/contact\\.ts$"
+            ];
+            bun-fmt = mkBunHook "fmt";
+            bun-lint = mkBunHook "lint";
+            bun-check = mkBunHook "check";
+          };
+        };
     };
 }
