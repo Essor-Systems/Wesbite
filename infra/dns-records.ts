@@ -1,5 +1,4 @@
-/** Every DNS record of essorsystems.com that people set, as exported from Cloudflare on 2026-11-26.
- * A ttl of 1 means automatic. The Worker's custom domain creates its own record. */
+// Worker and R2 custom domains create their own read-only records. TTL 1 means automatic.
 export const DNS_RECORDS = [
 	{
 		id: 'a-booking',
@@ -121,5 +120,31 @@ export const DNS_RECORDS = [
 		content:
 			'v=DKIM1;k=rsa;p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlWw8rgbbqtksaSk5SOqAgfncdJbXLZ9bW1bm/HU1rTR6q/KLAkfd6QMLPxmeHtj1IcPtKczyf2NsCChzJzOwCCnB35PqG7/AM8QsH8Hmw8+CpYaMAPLkSaioTb4XErg9NYrx15xZy1aNpoyFTGtL8idPNj9tdjnG6siXLFr2ZmV3KxQwUXCwhCBYy+XCI+1jQhXuyJAwgaV7nU983qxOmDHv4VjQ7fHUJ9L8E6eH3OA5t8GzbhzqKA+2yTTMUArL8pU3iSB3JPx6h6ABlgk6eDWso4GczK7iOEhao9+yOddO0NUA3NVX31ZwkAaDdLnzGzZryJU6gsjXGNFph8iUnQIDAQAB',
 		ttl: 60,
+	},
+] as const;
+
+// Existing Resend records imported from Cloudflare. Match TXT quoting exactly for adoption.
+export const RESEND_RECORDS = [
+	{
+		id: 'cname-rsend',
+		type: 'CNAME',
+		name: 'rsend.essorsystems.com',
+		content: 'rsend-euw1.forge.rmta.net',
+		ttl: 3600,
+	},
+	{
+		id: 'cname-send',
+		type: 'CNAME',
+		name: 'send.essorsystems.com',
+		content: 'send.forge.rmta.net',
+		ttl: 3600,
+	},
+	{
+		id: 'txt-resend-domainkey',
+		type: 'TXT',
+		name: 'resend._domainkey.essorsystems.com',
+		content:
+			'"p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC7nnypM8qfjqE09+vE8FSZ9zbt16KK2GtaqNb8q6m/x7ETeyhX0o8BECkX51EGDoA71HSoZKZ32OqxGkU16FC5eXxxKBupv2WgxiPO5JXycDQFoFctk4emsq1W3bJiUno9ginSuqBXdyWt9dq7JtRzCBVMHqO4lywVmIq/rAL0zwIDAQAB"',
+		ttl: 3600,
 	},
 ] as const;

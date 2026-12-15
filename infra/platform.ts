@@ -1,29 +1,25 @@
-/**
- * Everything around the site that changes rarely and needs broad permissions: the zone, DNS,
- * redirects, and the credential GitHub Actions deploys with. A person applies it from their own
- * machine; CI never holds the permissions to change it.
- *
- *   bun run infra:plan     what would change
- *   bun run infra:deploy   apply it
- */
+// Shared zone configuration. CI deploys Worker code with a separate credential.
 import * as Cloudflare from '@alchemy.run/cloudflare';
-import * as GitHub from '@alchemy.run/github';
 import * as Alchemy from 'alchemy';
 import * as Effect from 'effect/Effect';
-import * as Layer from 'effect/Layer';
-import { ACCOUNT_ID, DOMAIN, ZONE_ID } from './constants';
-import { DNS_RECORDS } from './dns-records';
+import { DOMAIN, ZONE_ID } from './constants';
+import { DNS_RECORDS, RESEND_RECORDS } from './dns-records';
 
 export default Alchemy.Stack(
 	'essor-platform',
 	{
-		providers: Layer.mergeAll(Cloudflare.providers(), GitHub.providers()),
+		providers: Cloudflare.providers(),
 		state: Cloudflare.state(),
 	},
 	Effect.gen(function* () {
 		// DNS
 		for (const { id, ...record } of DNS_RECORDS) {
 			yield* Cloudflare.DNS.Record(id, { zoneId: ZONE_ID, ...record });
+		}
+		for (const { id, ...record } of RESEND_RECORDS) {
+			yield* Cloudflare.DNS.Record(id, { zoneId: ZONE_ID, ...record }).pipe(
+				Alchemy.AdoptPolicy.adopt(true),
+			);
 		}
 		// www answers only to redirect to the apex, so its address is a placeholder behind the proxy.
 		yield* Cloudflare.DNS.Record('a-www', {
@@ -87,28 +83,6 @@ export default Alchemy.Stack(
 		yield* Cloudflare.Access.IdentityProvider('account-members', {
 			name: 'Cloudflare account members',
 			type: 'cloudflare',
-		});
-
-		// The credential GitHub Actions deploys with: the site's Worker, nothing else.
-		const deployToken = yield* Cloudflare.ApiToken.AccountApiToken('deploy-token', {
-			name: 'github-actions-deploy',
-			policies: [
-				{
-					effect: 'allow',
-					permissionGroups: [
-						'Workers Scripts Write',
-						'Secrets Store Write',
-						'Account Settings Read',
-					],
-					resources: { [`com.cloudflare.api.account.${ACCOUNT_ID}`]: '*' },
-				},
-			],
-		});
-		yield* GitHub.Secret('deploy-token-secret', {
-			owner: 'Essor-Systems',
-			repository: 'Wesbite',
-			name: 'CLOUDFLARE_API_TOKEN',
-			value: deployToken.value,
 		});
 
 		return {
