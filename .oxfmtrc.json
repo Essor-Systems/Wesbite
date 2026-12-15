@@ -1,5 +1,6 @@
 {
-  "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "singleQuote": true,
-  "ignorePatterns": ["src/worker-configuration.d.ts", "dist/**", ".alchemy/**", "bun.lock"]
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"useTabs": true,
+	"singleQuote": true,
+	"ignorePatterns": ["src/worker-configuration.d.ts", "dist/**", ".alchemy/**", "bun.lock"]
 }

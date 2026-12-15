@@ -1,8 +1,8 @@
-name: "Template Sync"
+name: 'Template Sync'
 
 on:
   schedule:
-    - cron: "0 0 * * *"
+    - cron: '0 0 * * *'
   workflow_dispatch:
 
 permissions:
@@ -13,4 +13,6 @@ jobs:
   sync:
     if: ${{ !github.event.repository.is_template }}
     uses: Malix-Labs/remplate/.github/workflows/sync.yml@main
+    with:
+      template: https://github.com/Essor-Systems/Template.git
     secrets: inherit # zizmor: ignore[secrets-inherit]
