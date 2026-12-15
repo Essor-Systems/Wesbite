@@ -5,7 +5,7 @@ Website for Essor Systems — automated financial reconciliation across Stripe, 
 - **UI:** [SolidJS 2](https://github.com/solidjs/solid) with [`@ui-sdk/solid`](https://github.com/ui-sdk/ui-sdk) primitives and [Tailwind CSS v4](https://tailwindcss.com), plus Lucide icons (`@lucide/solid`).
 - **3D Scene:** [React Three Fiber](https://r3f.docs.pmnd.rs) + Three.js (`src/scene/`) for the responsive background constellation and falling `€` animation.
 - **Backend:** Cloudflare Worker (`src/worker.ts`) with [Effect](https://effect.website) v4 services delivering audit requests through [Resend](https://resend.com).
-- **IaC:** [Alchemy](https://alchemy.run) stacks in `alchemy.run.ts` (site Worker) and `infra/platform.ts` (DNS, redirects, zone settings, GitHub deploy token).
+- **IaC:** [Alchemy](https://alchemy.run) manages the shared Cloudflare platform. Wrangler owns Worker deployments.
 - **Tooling:** Bun, Vite 8, TypeScript, Oxlint, and Oxfmt.
 
 ## Run locally
@@ -35,8 +35,8 @@ src/
 infra/
 	constants.ts     Cloudflare account, zone, and domain identifiers
 	dns-records.ts   DNS records for essorsystems.com
-	platform.ts      Alchemy platform stack (DNS, redirects, zone settings, GitHub deploy token)
-alchemy.run.ts     Alchemy app stack deploying the Vite Worker
+	platform.ts      Alchemy platform stack (DNS, redirects, zone settings, identity providers)
+	credentials.ts   Separate Alchemy stack for intentional deploy credential provisioning
 wrangler.jsonc     Wrangler configuration for production (`wesbite`) and preview (`wesbite-preview`)
 ```
 
@@ -60,19 +60,15 @@ bunx wrangler secret put RESEND_API_KEY --env preview
 
 ## Infrastructure as Code (Alchemy)
 
-- **Site stack (`alchemy.run.ts`):** deploys the Vite Worker with SPA assets and `RESEND_API_KEY` secret binding.
+Run `bun run infra:plan` before `bun run infra:deploy`. Both use the shared `essor-platform` stack at stage `prod`. Apply from the merged revision. The first plan should adopt only the existing Resend records for `send`, `rsend`, and `resend._domainkey`. Older revisions omit those records and could remove them after adoption.
 
-	```sh
-	bun run site:plan
-	bun run site:deploy
-	```
+Credential provisioning is separate. Review with `bunx alchemy plan --stage prod infra/credentials.ts`. Its first deployment creates an account token and overwrites the GitHub Actions secret `CLOUDFLARE_API_TOKEN`. Use it only for a coordinated credential change.
 
-- **Platform stack (`infra/platform.ts`):** manages DNS records, `booking.` and `www.` redirects, zone TLS settings, and the GitHub Actions `CLOUDFLARE_API_TOKEN` secret.
+### Existing Cloudflare resources outside these stacks
 
-	```sh
-	bun run infra:plan
-	bun run infra:deploy
-	```
+- The apex custom domain points to `wesbite`. The assets hostname belongs to the `essor-assets` R2 bucket. Their DNS records are service-managed.
+- Access protects `essorsystems.com/admin` and the preview Worker. Preserve their policies when importing these applications. Production's homepage is public.
+- Both Workers have a separately provisioned Resend secret. The older preview Worker also has a D1 binding and Access variables absent from the current Worker code. Review those bindings before replacing preview.
 
 ## Environments & CI
 
@@ -82,7 +78,7 @@ bunx wrangler secret put RESEND_API_KEY --env preview
 | Deployed from | `main`           | `preview`                |
 | Deploy        | `bun run deploy` | `bun run deploy:preview` |
 
-GitHub Actions (`.github/workflows/ci.yml`) runs formatting, linting, type checks, production/preview builds, and Wrangler dry-run deploys on every PR and push, then deploys pushes on `main` and `preview`.
+GitHub Actions (`.github/workflows/deploy.yml`) runs the Nix deploy packages, which build with Vite and deploy with Wrangler. The smoke checks verify the public production redirect, reconciliation page, and Access redirects for admin and preview. No Cloudflare Git build trigger is needed.
 
 After changing `wrangler.jsonc`, refresh generated Worker types with:
 

@@ -17,5 +17,5 @@
 		"composite": true,
 		"noEmit": true
 	},
-	"include": ["vite.config.ts", "alchemy.run.ts", "infra"]
+	"include": ["vite.config.ts", "infra"]
 }

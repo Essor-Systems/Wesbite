@@ -13,7 +13,7 @@
 - The UI is SolidJS 2 (`src/ui/`, `src/main.tsx`) with `@ui-sdk/solid` primitives and Tailwind CSS v4 (`src/index.css`). Solid 2 is not Solid 1: props are values, never destructure them, read signals inside JSX or effects, and give `createEffect` a compute function and an apply function.
 - The interactive 3D background lives in `src/scene/` and runs in React 18 + React Three Fiber (`@react-three/fiber`, `three`). Keep React JSX confined to `src/scene/`.
 - Server code lives in `src/server/` as Effect v4 services (`Context.Service`) with a `layer`, wired into `src/worker.ts` for Cloudflare Workers. Shared schemas and constants live in `src/shared/`.
-- Infrastructure-as-code lives in `alchemy.run.ts` (site stack) and `infra/` (Cloudflare DNS, redirects, zone settings, and GitHub deploy secret). After changing `wrangler.jsonc`, run `bun run cf-typegen` to refresh `src/worker-configuration.d.ts`.
+- Infrastructure-as-code lives in `wrangler.jsonc` (Worker deployments) and `infra/` (Alchemy platform and separate GitHub deploy credentials). After changing `wrangler.jsonc`, run `bun run cf-typegen` to refresh `src/worker-configuration.d.ts`.
 
 ## Icons
 

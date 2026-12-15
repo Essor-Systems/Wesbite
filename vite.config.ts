@@ -15,8 +15,7 @@ export default defineConfig({
 			include: /src\/scene\/.*\.[jt]sx$/,
 		}),
 		tailwindcss(),
-		// When Alchemy runs Vite, it injects its own resource-aware Cloudflare plugin.
-		process.env.ALCHEMY_CLOUDFLARE_VITE_INJECTED === '1' ? null : cloudflare(),
+		cloudflare(),
 	],
 	environments: {
 		client: {

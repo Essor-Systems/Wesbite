@@ -11,8 +11,6 @@
 		"deploy": "vite build && wrangler deploy",
 		"deploy:preview": "bun run build:preview && wrangler deploy",
 		"cf-typegen": "wrangler types src/worker-configuration.d.ts --env-file .env.example --strict-vars false",
-		"site:plan": "alchemy plan",
-		"site:deploy": "alchemy deploy",
 		"infra:plan": "alchemy plan --stage prod infra/platform.ts",
 		"infra:deploy": "alchemy deploy --stage prod infra/platform.ts",
 		"fmt": "oxfmt",
