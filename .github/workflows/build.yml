@@ -7,11 +7,14 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: "${{ github.workflow }}-caller-${{ github.event.pull_request.number || github.ref }}"
+
 permissions:
   contents: read
   actions: read
 
 jobs:
   build:
-    uses: Malix-Labs/CIX/.github/workflows/build.yml@main
+    uses: Malix-Labs/CIX/.github/workflows/build.yml@v0.8.1
     secrets: inherit # zizmor: ignore[secrets-inherit]
