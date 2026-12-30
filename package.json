@@ -29,7 +29,7 @@
 		"react": "^18.3.1",
 		"react-dom": "^18.3.1",
 		"solid-js": "^2.0.3",
-		"three": "^0.170.0"
+		"three": "^0.188.0"
 	},
 	"devDependencies": {
 		"@alchemy.run/cloudflare": "2.0.0-beta.87",
@@ -42,7 +42,7 @@
 		"@types/bun": "^1.4.5",
 		"@types/react": "^18.3.12",
 		"@types/react-dom": "^18.3.7",
-		"@types/three": "^0.170.0",
+		"@types/three": "^0.188.0",
 		"@vitejs/plugin-react": "^6.0.1",
 		"alchemy": "2.0.0-beta.87",
 		"oxfmt": "^0.79.0",
