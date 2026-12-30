@@ -1,2 +1,3 @@
+template = "https://github.com/Essor-Systems/Template.git"
 # Dependabot updates flake.lock per repository
 exclude = ["flake.lock"]
