@@ -10,7 +10,7 @@
         "@lucide/solid": "^1.77.0",
         "@react-three/fiber": "^8.18.0",
         "@solidjs/web": "^2.0.3",
-        "@ui-sdk/core": "^0.1.0-beta.23",
+        "@ui-sdk/core": "^0.1.0-beta.26",
         "@ui-sdk/solid": "^0.1.0-beta.23",
         "effect": "^4.1.6",
         "libphonenumber-js": "^1.13.17",
@@ -495,7 +495,7 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.0.2", "", { "os": "win32", "cpu": "x64" }, "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="],
 
-    "@ui-sdk/core": ["@ui-sdk/core@0.1.0-beta.24", "", {}, "sha512-TuWtM1As1YzkciHUqEgdNho7KbhPYa23LDHAHZTc+Yo+epnKhEYP9EHJxHJaBc0DNqzkAueF+cnNnWSebCIKTQ=="],
+    "@ui-sdk/core": ["@ui-sdk/core@0.1.0-beta.26", "", {}, "sha512-VP0AQxU2PBtFuVSXFUew4p80KVy0HuQY9rDKTgqO6C3ipRDeVSEsG7gX/nT3pJmm0Lb0ecXF6aJnURHsvcUuqw=="],
 
     "@ui-sdk/solid": ["@ui-sdk/solid@0.1.0-beta.24", "", { "peerDependencies": { "@solidjs/web": "^2.0.0", "@ui-sdk/core": "^0.1.0-beta.24", "solid-js": "^2.0.0" } }, "sha512-vHX09309+T0dYnfc4vfmcv26n6gLIVRAl0zHqJvI31Y4QuoOv/WiClCyjrl/n3EbnH43Eabgi30FUtfGpOu5OA=="],
 
