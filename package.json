@@ -25,7 +25,7 @@
 		"@ui-sdk/core": "^0.1.0-beta.23",
 		"@ui-sdk/solid": "^0.1.0-beta.23",
 		"effect": "^4.1.6",
-		"libphonenumber-js": "^1.13.17",
+		"libphonenumber-js": "^1.13.19",
 		"react": "^18.3.1",
 		"react-dom": "^18.3.1",
 		"solid-js": "^2.0.3",
