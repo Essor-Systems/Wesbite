@@ -65,6 +65,11 @@ Credential provisioning is separate. Review with `bunx alchemy plan --stage prod
 
 Wrangler declares `essorsystems.com` as the sole production Worker domain. Production disables `workers.dev` and version preview URLs.
 
+Because GitHub suppresses downstream `push` workflows for tags pushed with `GITHUB_TOKEN`, repos that trigger deployments or publishes on `v*` tags have two options with `CIX/.github/workflows/release.yml`:
+
+- **Option A (GitHub App token, recommended):** pass `with.environment` (containing `APP_ID`, `CLIENT_ID`, `USER_ID` variables and `PRIVATE_KEY` secret) and `secrets: inherit` so tag pushes fire `on: push: tags: ['v*']` workflows natively.
+- **Option B (no GitHub App):** chain downstream `workflow_call` jobs off `release.yml`'s `released` and `tag` outputs (`needs: release`, `if: needs.release.outputs.released == 'true'`).
+
 ### Existing Cloudflare resources outside these stacks
 
 - The assets hostname belongs to the `essor-assets` R2 bucket. R2 manages its DNS record.
