@@ -11,7 +11,7 @@
         "@react-three/fiber": "^8.18.0",
         "@solidjs/web": "^2.0.3",
         "@ui-sdk/core": "^0.1.0-beta.23",
-        "@ui-sdk/solid": "^0.1.0-beta.23",
+        "@ui-sdk/solid": "^0.1.0-beta.26",
         "effect": "^4.1.6",
         "libphonenumber-js": "^1.13.17",
         "react": "^18.3.1",
@@ -497,7 +497,7 @@
 
     "@ui-sdk/core": ["@ui-sdk/core@0.1.0-beta.24", "", {}, "sha512-TuWtM1As1YzkciHUqEgdNho7KbhPYa23LDHAHZTc+Yo+epnKhEYP9EHJxHJaBc0DNqzkAueF+cnNnWSebCIKTQ=="],
 
-    "@ui-sdk/solid": ["@ui-sdk/solid@0.1.0-beta.24", "", { "peerDependencies": { "@solidjs/web": "^2.0.0", "@ui-sdk/core": "^0.1.0-beta.24", "solid-js": "^2.0.0" } }, "sha512-vHX09309+T0dYnfc4vfmcv26n6gLIVRAl0zHqJvI31Y4QuoOv/WiClCyjrl/n3EbnH43Eabgi30FUtfGpOu5OA=="],
+    "@ui-sdk/solid": ["@ui-sdk/solid@0.1.0-beta.26", "", { "peerDependencies": { "@solidjs/web": "^2.0.0", "@ui-sdk/core": "^0.1.0-beta.26", "solid-js": "^2.0.0" } }, "sha512-fsp8TVdKVJdEqWr9xazbRZGHhr4eoNHI80qEvjaDYl/nyVNS5HaPNeWbqbNPTj+LectZ6IlVQQLX1Mmi8uCjBg=="],
 
     "@vitejs/plugin-react": ["@vitejs/plugin-react@6.3.1", "", { "dependencies": { "@rolldown/pluginutils": "^1.1.1" }, "peerDependencies": { "@rolldown/plugin-babel": "^0.1.7 || ^0.2.0 || ^0.3.0", "babel-plugin-react-compiler": "^1.0.0", "oxc-transform-react": ">=0.152.0 <0.157.0", "vite": "^8.0.0" }, "optionalPeers": ["@rolldown/plugin-babel", "babel-plugin-react-compiler", "oxc-transform-react"] }, "sha512-kYc/mQZ8hnpFXNJXdrbm6kUbLya+V+Q5o3V2j06tR+4lVSyY9Pgx0eBw+eYTVseNUiMY2hr/3PM/EHVOYNKuHw=="],
 
